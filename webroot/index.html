@@ -247,15 +247,83 @@
     pointer-events:none;max-width:88vw;text-align:center;z-index:5}
   #toast.show{opacity:1;transform:translate(-50%,0)}
   #toast.err{background:rgba(168,42,46,.95)}
+
+  /* ---- 页签 / 安装 / 设置（新） ---- */
+  #tabs{margin-top:10px}
+  .tab-btn{appearance:none;border:0;border-radius:8px;min-width:0;height:40px;padding:0 6px;
+    font-size:var(--fs-13);font-weight:600;color:var(--sub);background:transparent;
+    display:inline-flex;align-items:center;justify-content:center;gap:5px;
+    transition:background-color var(--dur-med),color var(--dur-med),box-shadow var(--dur-med),transform var(--dur-fast)}
+  .tab-btn:active{transform:scale(.97)}
+  .tab-btn[aria-selected="true"]{background:var(--card);color:var(--primary);
+    box-shadow:inset 0 0 0 1px var(--line),inset 0 1px 0 var(--highlight),0 1px 3px rgba(0,0,0,.12)}
+  .tab-dot{width:6px;height:6px;border-radius:50%;background:var(--primary);display:none;flex:none}
+  .tab-btn.busy .tab-dot{display:inline-block;animation:pulse 1.2s ease-in-out infinite}
+  @keyframes pulse{50%{opacity:.25}}
+  .panel[hidden]{display:none!important}
+  .row2{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+  .row2 input[type="text"],.row2 input:not([type]),textarea{
+    flex:1;min-width:0;height:44px;border:0;border-radius:var(--r-ctl);background:var(--fill);color:var(--txt);
+    padding:0 var(--sp-3);font-size:var(--fs-14);font-family:inherit;
+    box-shadow:inset 0 0 0 1px var(--line),inset 0 1px 2px rgba(0,0,0,.06)}
+  textarea{height:auto;padding:10px var(--sp-3);font-family:ui-monospace,Menlo,Consolas,monospace;
+    font-size:var(--fs-12);line-height:1.55;resize:vertical;min-height:132px;width:100%}
+  .opt-row{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:12px}
+  .chk{display:inline-flex;align-items:center;gap:7px;font-size:var(--fs-13);color:var(--txt);
+    min-height:36px;cursor:pointer;user-select:none}
+  .chk input{width:18px;height:18px;margin:0;accent-color:var(--primary);flex:none}
+  .zip-item{position:relative;cursor:pointer;border-left:3px solid transparent;padding-left:12px}
+  .zip-item.sel{background:var(--primary-soft);border-left-color:var(--primary)}
+  .zip-item .zip-top{display:flex;gap:10px;align-items:flex-start}
+  .zip-item input.zsel{width:20px;height:20px;margin:2px 0 0;accent-color:var(--primary);flex:none}
+  .zip-item .grow{flex:1;min-width:0}
+  .zip-sub{font-size:var(--fs-11);color:var(--sub);margin-top:3px;line-height:1.55;word-break:break-all}
+  .zip-path{font-family:ui-monospace,Menlo,Consolas,monospace;opacity:.75}
+  .instbar{position:sticky;bottom:0;z-index:1;display:flex;align-items:center;gap:10px;
+    padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:linear-gradient(180deg,transparent,var(--bg) 35%)}
+  .instbar .btn{flex:none;padding:0 20px}
+  .instbar span{flex:1;min-width:0;font-size:var(--fs-12);color:var(--sub);font-variant-numeric:tabular-nums}
+  .subseg{grid-template-columns:repeat(2,1fr);margin-top:0!important;margin-bottom:12px!important}
+  .chg{margin-top:8px;background:transparent;box-shadow:none;padding:0;border-radius:0;margin-bottom:0}
+  .chg summary{font-size:var(--fs-12);color:var(--primary);font-weight:600}
+  .chg summary::after{content:'';float:none}
+  .chg-text{font-size:var(--fs-12);color:var(--sub);line-height:1.6;white-space:pre-line;
+    margin-top:4px;max-height:9.5em;overflow:auto;overscroll-behavior:contain;
+    padding:8px 10px;background:var(--fill);border-radius:var(--r-ctl);word-break:break-word}
+  .modal-body{max-height:55vh;overflow:auto;overscroll-behavior:contain}
+  .modal-body .mm{border-top:1px solid var(--line);padding:8px 0}
+  .modal-body .mm:first-child{border-top:0;padding-top:0}
+  .mirror-row{display:flex;gap:8px;align-items:center;font-size:var(--fs-12);padding:6px 0;color:var(--sub)}
+  .mirror-row .nm{font-weight:600;color:var(--txt);min-width:82px}
+  .mirror-row .rs{font-variant-numeric:tabular-nums}
+  .mirror-row .ok{color:var(--ok)} .mirror-row .warn{color:var(--warn)} .mirror-row .err{color:var(--err)}
+  .switch-row{justify-content:space-between;gap:12px;align-items:center}
+  .switch{appearance:none;border:0;position:relative;width:50px;height:30px;border-radius:var(--r-pill);
+    background:var(--ghost);flex:none;transition:background-color var(--dur-med)}
+  .switch::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;
+    background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.28);transition:transform var(--dur-med) var(--ease-out)}
+  .switch[aria-checked="true"]{background:var(--primary)}
+  .switch[aria-checked="true"]::after{transform:translateX(20px)}
+  .repo-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+  .repo-actions .grow{flex:1;min-width:0;font-size:var(--fs-11);color:var(--sub)}
+  .btn.sm{flex:none;height:36px;padding:0 14px;font-size:var(--fs-12);border-radius:9px;min-height:36px}
+  .tag{font-size:var(--fs-11);background:var(--fill);color:var(--sub);border-radius:6px;padding:1px 6px;
+    box-shadow:inset 0 0 0 1px var(--line)}
 </style>
 </head>
 <body>
 <header>
   <h1>Module Updater</h1>
   <p>beta1001 · Analytical_CN · 不常驻，空闲零占用</p>
+  <div class="seg" id="tabs" role="tablist" aria-label="功能页">
+    <button type="button" class="tab-btn" id="tabUpdate" role="tab" aria-selected="true" aria-controls="panelUpdate">更新</button>
+    <button type="button" class="tab-btn" id="tabInstall" role="tab" aria-selected="false" aria-controls="panelInstall">安装<span class="tab-dot" aria-hidden="true"></span></button>
+    <button type="button" class="tab-btn" id="tabSettings" role="tab" aria-selected="false" aria-controls="panelSettings">设置</button>
+  </div>
 </header>
 
 <main>
+  <div id="panelUpdate" class="panel" role="tabpanel" aria-labelledby="tabUpdate">
   <section class="card">
     <div class="hero-top">
       <div class="num" id="num">–</div>
@@ -285,41 +353,115 @@
     <summary>执行记录</summary>
     <pre id="log"></pre>
   </details>
+  </div>
 
-  <section class="card">
-    <label class="label" for="mode">镜像模式</label>
-    <div class="row">
-      <select id="mode">
-        <option value="auto">自动 · 全部镜像并发测速</option>
-        <option value="direct">仅直连原始地址</option>
-        <option value="gh-proxy">仅 gh-proxy</option>
-        <option value="ghfast">仅 ghfast</option>
-        <option value="moeyy">仅 github.moeyy.xyz</option>
-        <option value="gitmirror">仅 hub.gitmirror.com</option>
-      </select>
-      <button type="button" class="btn small" id="save">保存</button>
+  <div id="panelInstall" class="panel" role="tabpanel" aria-labelledby="tabInstall" hidden>
+    <div class="seg subseg" id="instSeg" role="tablist" aria-label="安装来源">
+      <button type="button" class="seg-item" id="instLocalTab" role="tab" aria-selected="true" aria-controls="instLocal">本地安装</button>
+      <button type="button" class="seg-item" id="instRepoTab" role="tab" aria-selected="false" aria-controls="instRepo">仓库搜索</button>
     </div>
-    <p class="hint">每个模块独立并发探测镜像并选最快的，其余探测立即取消；非 GitHub 地址始终直连，不发给第三方。</p>
-  </section>
-
-  <section class="card">
-    <div class="opt-name">自动更新</div>
-    <div class="opt-desc" id="optDesc">关闭 · 打开本页不自动检测，一切手动触发</div>
-    <div class="seg" id="optSeg" role="radiogroup" aria-label="自动更新">
-      <button type="button" class="seg-item" role="radio" data-v="0" aria-checked="true">关闭</button>
-      <button type="button" class="seg-item" role="radio" data-v="1" aria-checked="false">弹窗询问</button>
-      <button type="button" class="seg-item" role="radio" data-v="2" aria-checked="false">自动安装</button>
+    <div id="instLocal" role="tabpanel">
+      <section class="card">
+        <div class="row">
+          <button type="button" class="btn primary" id="scanBtn">扫描本机</button>
+          <button type="button" class="btn ghost" id="cancelScan" hidden>取消</button>
+        </div>
+        <div class="opt-row">
+          <label class="chk"><input type="checkbox" id="scanAll"> 全盘扫描</label>
+          <label class="chk"><input type="checkbox" id="scanDeep"> 深度扫描（应用私有）</label>
+        </div>
+        <p class="hint" id="scanProgress">进入本页会自动扫描下载目录/常见接收目录；深度扫描只读聊天/网盘私有目录中的 zip。</p>
+      </section>
+      <div class="row2">
+        <input type="text" id="zipSearch" placeholder="搜索文件名 / 模块名 / id" aria-label="搜索本机模块包">
+        <button type="button" class="btn ghost small" id="zipSelectAll">全选可见</button>
+      </div>
+      <div id="zipList"></div>
+      <div class="instbar" id="instBar" hidden>
+        <span id="instInfo"></span>
+        <button type="button" class="btn primary" id="installSel" disabled>安装所选 (0)</button>
+      </div>
+      <div id="zipDone" class="done-bar" role="status" hidden></div>
     </div>
-    <ul class="hint-list">
-      <li><b>生效范围</b>：只决定打开本页和管理器模块页「执行」时的自动动作；本页两个按钮始终可手动使用。</li>
-      <li><b>三种模式</b>：关闭＝不自动检测也不安装；弹窗询问＝有更新先确认；自动安装＝有更新直接下载并交给 KernelSU 安装。</li>
-      <li><b>管理器「执行」</b>：没有弹窗界面。弹窗询问＝只检测并提示到本页确认；自动安装＝直接检查并更新。</li>
-      <li><b>LSPosed 小模块</b>：仅「弹窗询问 / 自动安装」时自动安装随包 APK，切回「关闭」自动卸载。首次需在 LSPosed 启用并勾选管理器作用域，再重启一次管理器；未装或未启用时其他入口照常。</li>
-      <li><b>事件触发前提</b>：管理器需开启「检查模块更新」，并在启动或进入模块页时请求 updateJson；关闭该设置时不会触发弹窗或自动安装，本页自动检测与管理器「执行」不受影响。</li>
-    </ul>
-  </section>
+    <div id="instRepo" role="tabpanel" hidden>
+      <section class="card">
+        <div class="row2">
+          <input type="text" id="repoSearch" placeholder="输入模块名、id 或作者" aria-label="搜索官方仓库">
+          <button type="button" class="btn primary small" id="repoSearchBtn">搜索</button>
+        </div>
+        <div class="row" style="margin-top:2px">
+          <span class="hint" id="repoMeta" style="margin:0;flex:1">官方仓库索引 · 尚未加载</span>
+          <button type="button" class="btn ghost small" id="repoRefresh">刷新索引</button>
+        </div>
+      </section>
+      <div id="repoList"></div>
+      <div id="repoDone" class="done-bar" role="status" hidden></div>
+    </div>
+  </div>
 
-  <p class="foot">默认「关闭」：打开本页不自动检测，一切手动触发。链路结束进程即退出，不常驻。</p>
+  <div id="panelSettings" class="panel" role="tabpanel" aria-labelledby="tabSettings" hidden>
+    <section class="card">
+      <label class="label" for="mode">镜像模式</label>
+      <div class="row">
+        <select id="mode">
+          <option value="auto">自动 · 全部镜像并发测速</option>
+          <option value="direct">仅直连原始地址</option>
+          <option value="gh-proxy">仅 gh-proxy</option>
+          <option value="ghfast">仅 ghfast</option>
+          <option value="moeyy">仅 github.moeyy.xyz</option>
+          <option value="gitmirror">仅 hub.gitmirror.com</option>
+        </select>
+        <button type="button" class="btn small" id="save">保存</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button type="button" class="btn ghost" id="mirrorTest">测试镜像</button>
+        <span class="hint" id="mirrorTestInfo" style="margin:0;flex:1"></span>
+      </div>
+      <div id="mirrorResults" aria-live="polite"></div>
+      <details id="customMirror" style="margin-top:12px;background:transparent;box-shadow:none;padding:0">
+        <summary>自定义镜像源</summary>
+        <textarea id="mirrorConf" spellcheck="false" aria-label="自定义镜像源配置"></textarea>
+        <div class="row" style="margin-top:8px">
+          <button type="button" class="btn ghost small" id="mirrorSaveConf">校验并保存</button>
+          <button type="button" class="btn ghost small" id="mirrorResetConf">恢复默认</button>
+        </div>
+        <p class="hint" id="mirrorMsg"></p>
+      </details>
+      <p class="hint">每个模块独立并发探测镜像并选最快的，其余探测立即取消；非 GitHub 地址始终直连，不发给第三方。选择/添加自定义镜像等于把 GitHub 请求交给该第三方。</p>
+    </section>
+
+    <section class="card">
+      <div class="opt-name">自动更新</div>
+      <div class="opt-desc" id="optDesc">关闭 · 打开本页不自动检测，一切手动触发</div>
+      <div class="seg" id="optSeg" role="radiogroup" aria-label="自动更新">
+        <button type="button" class="seg-item" role="radio" data-v="0" aria-checked="true">关闭</button>
+        <button type="button" class="seg-item" role="radio" data-v="1" aria-checked="false">弹窗询问</button>
+        <button type="button" class="seg-item" role="radio" data-v="2" aria-checked="false">自动安装</button>
+      </div>
+      <ul class="hint-list">
+        <li><b>生效范围</b>：只决定打开本页和管理器模块页「执行」时的自动动作；本页两个按钮始终可手动使用。</li>
+        <li><b>三种模式</b>：关闭＝不自动检测也不安装；弹窗询问＝有更新先确认；自动安装＝有更新直接下载并交给 KernelSU 安装。</li>
+        <li><b>管理器「执行」</b>：没有弹窗界面。弹窗询问＝只检测并提示到本页确认；自动安装＝直接检查并更新。</li>
+        <li><b>LSPosed 小模块</b>：仅「弹窗询问 / 自动安装」时自动安装随包 APK，切回「关闭」自动卸载。首次需在 LSPosed 启用并勾选管理器作用域，再重启一次管理器；未装或未启用时其他入口照常。</li>
+        <li><b>事件触发前提</b>：管理器需开启「检查模块更新」，并在启动或进入模块页时请求 updateJson；关闭该设置时不会触发弹窗或自动安装，本页自动检测与管理器「执行」不受影响。</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <div class="row switch-row">
+        <div>
+          <div class="opt-name">开机后检查一次</div>
+          <div class="opt-desc">默认关闭；只检测并回写描述，不自动安装；离线/超时静默跳过</div>
+        </div>
+        <button type="button" class="switch" id="bootSwitch" role="switch" aria-checked="false" aria-label="开机后检查一次"></button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="opt-name">Module Updater</div>
+      <p class="hint" style="margin-top:6px">beta1001 · 脚本层 Rust 实现 · 空闲零常驻、零轮询；开机检查开启时也只在开机阶段运行一次后退出。</p>
+    </section>
+  </div>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="modal" class="modal" hidden>
@@ -354,6 +496,11 @@ var busy=false, pollGen=0, pollTimer=0, seq=0, pollPaused=false;
 var jobSeq=0, jobToken='', jobHandler=null, pollMode='';
 var lastMods=[];
 var view={phase:'', done:0, total:0, upd:0, err:0, inst:0, fail:0, stg:0, ts:0};
+var chgMap={}, mirrorsArr=[], bootCheckOn=false, curTab='update';
+var modalAction=null;
+var Z={rows:[], sel:{}, zipst:null, inst:null, scanning:false, lastTiers:'t1', filter:'', done:false, itemState:{}};
+var R={list:[], loaded:false, loading:false, filter:'', lastFetch:0, busy:false};
+var MIR={lastAt:0, results:{}};
 var opts={mode:0};
 var firstLoad=true;
 var OPT_TEXT=[
@@ -495,12 +642,15 @@ function tabMod(f){
 
 /* poll.sh 输出：state 键值段 + STREAM + 流式模块行 + JOB running / JOB done <rc> + OUT + 任务输出 */
 function parsePoll(text){
-  var lines=String(text||'').split('\n'), st={}, mods=[], out=[], sec='st', job='none', rc=0;
+  var lines=String(text||'').split('\n'), st={}, mods=[], out=[], zips=[], zipst={}, inst={}, sec='st', job='none', rc=0;
   for(var i=0;i<lines.length;i++){
     var s=lines[i].replace(/\r$/,'');
     if(!s) continue;
     if(s==='STREAM'){ sec='stream'; continue; }
     if(s==='OUT'){ sec='out'; continue; }
+    if(s==='ZIPS'){ sec='zips'; continue; }
+    if(s==='ZIPSTATE'){ sec='zipstate'; continue; }
+    if(s==='INSTSTATE'){ sec='inststate'; continue; }
     if(sec!=='out' && s.indexOf('JOB ')==0){
       var jf=s.split(' ');
       if(jf[1]==='done'){ job='done'; rc=n(jf[2]); }
@@ -515,9 +665,15 @@ function parsePoll(text){
       if(f.length>=8) mods.push(tabMod(f));
     } else if(sec==='out'){
       out.push(s);
+    } else if(sec==='zips'){
+      var zf=s.split('\t');
+      if(zf.length>=10) zips.push(zf);
+    } else if(sec==='zipstate' || sec==='inststate'){
+      var k=s.indexOf('=');
+      if(k>0){ var o=(sec==='zipstate'?zipst:inst); o[s.slice(0,k)]=s.slice(k+1); }
     }
   }
-  return {st:st, mods:mods, job:job, rc:rc, out:out.join('\n')};
+  return {st:st, mods:mods, job:job, rc:rc, out:out.join('\n'), zips:zips, zipst:zipst, inst:inst};
 }
 
 function paint(){
@@ -624,11 +780,13 @@ function renderMods(mods, streaming){
     }
     var pill=(m.mirror && m.mirror!=='-' && m.st!=='latest' && m.st!=='no_mirror')
       ? '<span class="pill">'+esc(m.mirror)+'</span>' : '';
+    var chg=chgMap[m.id];
+    var chgHtml=(chg && m.st==='update') ? '<details class="chg"><summary>更新说明</summary><div class="chg-text">'+esc(chg)+'</div></details>' : '';
     html+='<article class="item'+(m.st==='latest'?' quiet':'')+'">'+
       '<div class="item-top"><div class="item-main"><div class="name">'+esc(m.name||m.id)+'</div>'+
       '<div class="id">'+esc(m.id)+'</div></div>'+
       '<span class="badge '+bi[1]+'">'+bi[0]+'</span></div>'+
-      '<div class="meta">'+ver+pill+'</div></article>';
+      '<div class="meta">'+ver+pill+'</div>'+chgHtml+'</article>';
   }
   /* 流式阶段：列表底部保留“正在检查”提示，直到全部完成 */
   if(streaming){
@@ -772,19 +930,29 @@ function loadStatus(){
       toast('读取状态失败', true);
       return;
     }
-    var lines=(r.stdout||'').split('\n'), kvs={}, mods=[], inMods=false;
+    var lines=(r.stdout||'').split('\n'), kvs={}, mods=[], mirrors=[], chg={}, sec='kv';
     for(var i=0;i<lines.length;i++){
       var line=lines[i].replace(/\r$/,'');
       if(!line) continue;
-      if(line==='MODS'){ inMods=true; continue; }
-      if(inMods){
+      if(line==='MIRRORS'){ sec='mirrors'; continue; }
+      if(line==='MODS'){ sec='mods'; continue; }
+      if(line==='CHANGELOG'){ sec='chg'; continue; }
+      if(sec==='mods'){
         var f=line.split('\t');
         if(f.length>=8) mods.push(tabMod(f));
+      } else if(sec==='mirrors'){
+        var mf=line.split('\t');
+        if(mf.length>=3) mirrors.push({name:mf[0], tpl:mf[1], to:n(mf[2])});
+      } else if(sec==='chg'){
+        var ci=line.indexOf('\t');
+        if(ci>0) chg[line.slice(0,ci)]=line.slice(ci+1);
       } else {
         var j=line.indexOf('=');
         if(j>0) kvs[line.slice(0,j)]=line.slice(j+1);
       }
     }
+    mirrorsArr=mirrors; chgMap=chg; bootCheckOn=(kvs.BOOTCHECK==='1');
+    if(typeof onStatusLoaded==='function') onStatusLoaded();
     if(kvs.MODE && /^(auto|direct|gh-proxy|ghfast|moeyy|gitmirror)$/.test(kvs.MODE)) modeSel.value=kvs.MODE;
     if(kvs.OPT!=null && /^[0-2]$/.test(kvs.OPT)) opts.mode=n(kvs.OPT);
     else if(kvs.AUTO==='1') opts.mode=2;
@@ -814,7 +982,7 @@ function loadStatus(){
 }
 
 function showPrompt(meta, mods){
-  var names=[], i, m;
+  var names=[], i, m, html='', hasChg=false;
   for(i=0;i<mods.length && names.length<4;i++){
     m=mods[i];
     if(m.st==='update') names.push(m.name||m.id);
@@ -823,14 +991,31 @@ function showPrompt(meta, mods){
   var text='发现 '+meta.upd+' 个可更新模块';
   if(names.length) text+='：\n'+names.join('、')+(more>0?' 等':'');
   text+='\n\n是否立即下载并交给 KernelSU 安装？';
-  mBody.textContent=text;
+  for(i=0;i<mods.length;i++){
+    if(mods[i].st==='update' && chgMap[mods[i].id]) hasChg=true;
+  }
+  if(hasChg){
+    html='<div class="mm"><b>发现 '+esc(meta.upd)+' 个可更新模块</b>，是否立即下载并交给 KernelSU 安装？</div>';
+    for(i=0;i<mods.length;i++){
+      m=mods[i]; if(m.st!=='update') continue;
+      var ch=chgMap[m.id];
+      html+='<div class="mm"><div class="name">'+esc(m.name||m.id)+' <span class="id">'+esc(m.id)+'</span></div>'+
+        '<div class="zip-sub">'+esc(m.lver||'—')+' → '+esc(m.rver||'—')+'</div>'+
+        (ch?'<details class="chg"><summary>更新说明</summary><div class="chg-text">'+esc(ch)+'</div></details>':'')+'</div>';
+    }
+    setHTML(mBody, html);
+  } else {
+    mBody.textContent=text;
+  }
   modal.hidden=false;
+  modalAction=null;
 }
 function closeModal(){ modal.hidden=true; }
 
 function runCheck(flags){
   flags=flags||{};
   if(busy) return;
+  if(Z.scanning||Z.installing||R.busy){ toast('另一个任务正在运行，请稍候',true); return; }
   var t0=Date.now();
   busy=true;
   hideDone();
@@ -898,6 +1083,7 @@ function runCheck(flags){
 function runUpdate(flags){
   flags=flags||{};
   if(busy || (view.upd<1 && !flags.force)) return;
+  if(Z.scanning||Z.installing||R.busy){ toast('另一个任务正在运行，请稍候',true); return; }
   var t0=Date.now();
   busy=true;
   hideDone();
@@ -973,7 +1159,7 @@ listEl.addEventListener('click', function(e){
   }
 });
 mLater.addEventListener('click', closeModal);
-mUpdate.addEventListener('click', function(){ closeModal(); runUpdate(); });
+mUpdate.addEventListener('click', function(){ var f=modalAction; modalAction=null; closeModal(); if(f) f(); else runUpdate(); });
 modal.addEventListener('click', function(e){ if(e.target===modal) closeModal(); });
 var optSaving=false;
 function setSegDisabled(d){
@@ -1002,7 +1188,9 @@ for(var si=0; si<segBtns.length; si++){
 }
 saveBtn.addEventListener('click', function(){
   var v=modeSel.value;
-  if(!/^(auto|direct|gh-proxy|ghfast|moeyy|gitmirror)$/.test(v)) return;
+  var okMode=(v==='auto') || mirrorsArr.some(function(x){ return x.name===v; }) ||
+    /^(direct|gh-proxy|ghfast|moeyy|gitmirror)$/.test(v);
+  if(!okMode) return;
   saveBtn.disabled=true;
   exec("'"+MU+"' mirrors set '"+v+"'", function(r){
     saveBtn.disabled=false;
@@ -1010,6 +1198,489 @@ saveBtn.addEventListener('click', function(){
   }, 10000);
 });
 
+
+/* ===================== 扩展：页签 / 本地安装 / 仓库搜索 / 设置 ===================== */
+function q(id){ return document.querySelector ? document.querySelector('#'+id) : null; }
+var tabUpdateEl=q('tabUpdate'), tabInstallEl=q('tabInstall'), tabSettingsEl=q('tabSettings');
+var panelUpdateEl=q('panelUpdate'), panelInstallEl=q('panelInstall'), panelSettingsEl=q('panelSettings');
+var instLocalTabEl=q('instLocalTab'), instRepoTabEl=q('instRepoTab'), instLocalEl=q('instLocal'), instRepoEl=q('instRepo');
+var scanBtnEl=q('scanBtn'), cancelScanEl=q('cancelScan'), scanAllEl=q('scanAll'), scanDeepEl=q('scanDeep'), scanProgEl=q('scanProgress');
+var zipSearchEl=q('zipSearch'), zipSelectAllEl=q('zipSelectAll'), zipListEl=q('zipList'), instBarEl=q('instBar'), instInfoEl=q('instInfo'), installSelEl=q('installSel'), zipDoneEl=q('zipDone');
+var repoSearchEl=q('repoSearch'), repoSearchBtnEl=q('repoSearchBtn'), repoMetaEl=q('repoMeta'), repoRefreshEl=q('repoRefresh'), repoListEl=q('repoList'), repoDoneEl=q('repoDone');
+var mirrorTestEl=q('mirrorTest'), mirrorTestInfoEl=q('mirrorTestInfo'), mirrorResultsEl=q('mirrorResults'), customMirrorEl=q('customMirror');
+var mirrorConfEl=q('mirrorConf'), mirrorSaveConfEl=q('mirrorSaveConf'), mirrorResetConfEl=q('mirrorResetConf'), mirrorMsgEl=q('mirrorMsg');
+var bootSwitchEl=q('bootSwitch');
+var Z_SCANNED=false, R_REPO_STARTED=false;
+
+function fmtSize(n){ n=Number(n)||0; if(n<1024) return n+' B'; if(n<1048576) return (n/1024).toFixed(1)+' KB'; return (n/1048576).toFixed(1)+' MB'; }
+function fmtAgo(t){ t=n(t); if(!t) return '未知'; var d=Math.max(0,now()-t); if(d<60) return d+' 秒前'; if(d<3600) return Math.floor(d/60)+' 分钟前'; if(d<86400) return Math.floor(d/3600)+' 小时前'; return Math.floor(d/86400)+' 天前'; }
+function safeId(s){ return /^[A-Za-z0-9._-]{1,64}$/.test(String(s||'')) && String(s).indexOf('..')<0; }
+function b64utf8(str){ return btoa(unescape(encodeURIComponent(String(str)))); }
+
+function setTab(name){
+  curTab=name;
+  var map={update:[tabUpdateEl,panelUpdateEl], install:[tabInstallEl,panelInstallEl], settings:[tabSettingsEl,panelSettingsEl]};
+  for(var k in map){
+    var t=map[k][0], p=map[k][1];
+    if(t){ t.setAttribute('aria-selected', k===name?'true':'false'); }
+    if(p){ p.hidden=(k!==name); }
+  }
+  try{ if(typeof location!=='undefined' && location.hash!=='#'+name) history.replaceState(null,'','#'+name); }catch(e){}
+  if(name==='install'){
+    if(!Z_SCANNED){ Z_SCANNED=true; startScan('t1'); }
+  } else if(name==='settings'){
+    // 设置页使用已加载 status 数据渲染，无需额外 root 调用
+    renderMirrorResults();
+  }
+}
+function bindTabClick(t,name){ if(t&&t.addEventListener) t.addEventListener('click', function(){ setTab(name); }); }
+bindTabClick(tabUpdateEl,'update'); bindTabClick(tabInstallEl,'install'); bindTabClick(tabSettingsEl,'settings');
+function setInstSub(local){
+  if(instLocalTabEl) instLocalTabEl.setAttribute('aria-selected', local?'true':'false');
+  if(instRepoTabEl) instRepoTabEl.setAttribute('aria-selected', local?'false':'true');
+  if(instLocalEl) instLocalEl.hidden=!local;
+  if(instRepoEl) instRepoEl.hidden=local;
+  if(!local && !R_REPO_STARTED){ R_REPO_STARTED=true; loadRepo(false); }
+}
+if(instLocalTabEl&&instLocalTabEl.addEventListener) instLocalTabEl.addEventListener('click', function(){ setInstSub(true); });
+if(instRepoTabEl&&instRepoTabEl.addEventListener) instRepoTabEl.addEventListener('click', function(){ setInstSub(false); });
+
+function pollTask(token, opt){
+  stopPoll();
+  var gen=++pollGen, quiet=0, lastKey='', off=0;
+  function next(){ if(gen!==pollGen) return; pollTimer=setTimeout(tick, pollDelay(quiet)); }
+  function tick(){
+    if(gen!==pollGen || pollPaused) return;
+    var cmd="'"+MU+"' poll "+token + (opt.zips && off>0 ? (' '+off) : '');
+    exec(cmd, function(r){
+      if(gen!==pollGen || pollPaused) return;
+      if(r.errno!==0){ quiet=3; next(); return; }
+      var p=parsePoll(r.stdout||'');
+      if(opt.zips && p.zips.length){ opt.onZips(p.zips); off+=p.zips.length; }
+      if(opt.onStates) opt.onStates(p);
+      var key=[p.zipst&&p.zipst.phase||'', p.inst&&p.inst.phase||'', p.inst&&p.inst.done||'', p.job, (p.zips||[]).length].join('|');
+      if(p.job==='done'){ stopPoll(); opt.onDone(p.rc, p.out||'', p); return; }
+      if(key!==lastKey){ lastKey=key; quiet=0; } else if(quiet<4) quiet++;
+      next();
+    }, 4000);
+  }
+  tick();
+}
+function spawnTask(kind, param, opt){
+  var token=String(Date.now())+String(++jobSeq);
+  var cmd="'"+MU+"' spawn "+kind+(param?(' '+param):'')+' '+token;
+  exec(cmd, function(r){
+    if(r.errno!==0){ opt.onDone(-1, (r.stderr||'启动任务失败'), null); return; }
+    pollTask(token, opt);
+  }, 8000);
+}
+
+/* ---------- 本地扫描 ---------- */
+function scanSelectedTiers(){
+  var t=['t1'];
+  if(scanAllEl&&scanAllEl.checked) t.push('t2');
+  if(scanDeepEl&&scanDeepEl.checked) t.push('t3');
+  return t.join(',');
+}
+function setScanBtn(disabled){ if(scanBtnEl) scanBtnEl.disabled=!!disabled; }
+function renderScanProgress(){
+  var z=Z.zipst||{};
+  var txt='';
+  if(Z.scanning){
+    txt='正在扫描… 已检查 '+n(z.scanned)+' 个，找到 '+n(z.found)+' 个模块 zip';
+    if(cancelScanEl) cancelScanEl.hidden=false;
+  } else {
+    if(cancelScanEl) cancelScanEl.hidden=true;
+    if(z.phase==='cancelled') txt='已取消扫描：已找到 '+Z.rows.length+' 个模块 zip（已保留结果）';
+    else if(z.phase==='error') txt='扫描失败：请重试';
+    else { var inst=0; for(var i=0;i<Z.rows.length;i++) if(Z.rows[i].instV) inst++; txt='找到 '+Z.rows.length+' 个模块 zip · 已安装 '+inst+' 个'; }
+  }
+  if(scanProgEl) setText(scanProgEl, txt);
+  if(tabInstallEl){ if(Z.scanning) tabInstallEl.classList.add('busy'); else tabInstallEl.classList.remove('busy'); }
+}
+function startScan(tiers){
+  if(Z.scanning||Z.installing||R.busy||busy){ toast('另一个任务正在运行，请稍候',true); return; }
+  Z.scanning=true; Z.rows=[]; Z.sel={}; Z.zipst=null; Z.itemState={}; Z.filter='';
+  if(zipSearchEl) zipSearchEl.value='';
+  if(zipDoneEl) zipDoneEl.hidden=true;
+  setScanBtn(true);
+  renderScanProgress(); renderZipList(); updateInstBar();
+  spawnTask('scan-zips', tiers, {
+    zips:true,
+    onZips:function(rows){ appendZipRows(rows); },
+    onStates:function(p){ if(p.zipst&&p.zipst.phase) Z.zipst=p.zipst; renderScanProgress(); },
+    onDone:function(rc,out,p){
+      Z.scanning=false; setScanBtn(false);
+      if(p&&p.zipst&&p.zipst.phase) Z.zipst=p.zipst;
+      if(rc!==0 && !(Z.zipst&&Z.zipst.phase)){ Z.zipst={phase:'error'}; }
+      renderScanProgress(); renderZipList(); updateInstBar();
+    }
+  });
+}
+function appendZipRows(rows){
+  var added=false;
+  for(var i=0;i<rows.length;i++){
+    var f=rows[i];
+    if(!f || f.length<10) continue;
+    var idx=f[0];
+    if(Z.sel['_seen']&&Z.sel['_seen'][idx]) continue;
+    if(!Z._seen) Z._seen={};
+    if(Z._seen[idx]) continue;
+    Z._seen[idx]=true;
+    Z.rows.push({idx:idx, path:f[1], id:f[2], name:f[3], ver:f[4], code:f[5], size:f[6], mtime:f[7], instV:f[8], instC:f[9]});
+    added=true;
+  }
+  if(added){ renderZipList(); updateInstBar(); renderScanProgress(); }
+}
+function zipFiltered(){
+  var q=(Z.filter||'').toLowerCase();
+  if(!q) return Z.rows;
+  return Z.rows.filter(function(r){
+    return (r.path||'').toLowerCase().indexOf(q)>=0 || (r.id||'').toLowerCase().indexOf(q)>=0 || (r.name||'').toLowerCase().indexOf(q)>=0;
+  });
+}
+function idCounts(){
+  var c={};
+  for(var i=0;i<Z.rows.length;i++){ var id=Z.rows[i].id; c[id]=(c[id]||0)+1; }
+  return c;
+}
+function renderZipList(){
+  if(!zipListEl) return;
+  if(!Z.rows.length){
+    if(Z.scanning) setHTML(zipListEl, loadingHTML('正在扫描本机模块包…'));
+    else setHTML(zipListEl, '<div class="empty"><div class="empty-title">没有找到模块 zip</div><div class="empty-desc">这个范围内没有带 module.prop 的 zip；可勾选「全盘扫描」或「深度扫描」后再扫。</div></div>');
+    return;
+  }
+  var list=zipFiltered(), cnt=idCounts(), html='';
+  if(!list.length){ setHTML(zipListEl, emptyHTML('没有匹配的模块包','换个关键词，或清空搜索框。','')); return; }
+  for(var i=0;i<list.length;i++){
+    var r=list[i], sel=!!Z.sel[r.idx];
+    var conflict=cnt[r.id]>1;
+    var inst=r.instV ? ('已装 '+esc(r.instV)+' ('+esc(r.instC||'—')+')') : '未安装';
+    var st=Z.itemState[r.idx];
+    var badge=st==='OK'?'<span class="badge s-latest">已安装</span>':(st==='FAIL'?'<span class="badge s-err">安装失败</span>':'');
+    var base=r.path.split('/').pop()||'';
+    html+='<label class="item zip-item'+(sel?' sel':'')+'" data-idx="'+esc(r.idx)+'">'+
+      '<div class="zip-top"><input type="checkbox" class="zsel" data-idx="'+esc(r.idx)+'"'+(sel?' checked':'')+' aria-label="选择 '+esc(r.name||r.id)+'">'+
+      '<div class="grow"><div class="item-top"><div class="item-main"><div class="name">'+esc(r.name||r.id)+'</div>'+
+      '<div class="id">'+esc(r.id)+'</div></div>'+badge+'</div>'+
+      '<div class="zip-sub">包内 '+esc(r.ver||'—')+' ('+esc(r.code||'—')+') · '+esc(inst)+' · '+fmtSize(r.size)+
+      (conflict?' <span class="badge s-err">同 id 多包</span>':'')+'</div>'+
+      '<div class="zip-sub"><span class="zip-path">'+esc(base)+'</span> · '+esc(r.path)+'</div>'+
+      (st==='FAIL'?'<div class="zip-sub" style="color:var(--err)">安装失败，详见执行记录/LOG</div>':'')+
+      '</div></div></label>';
+  }
+  setHTML(zipListEl, html);
+}
+if(zipListEl&&zipListEl.addEventListener) zipListEl.addEventListener('change', function(e){
+  var t=e.target;
+  if(!t||t.className.indexOf('zsel')<0) return;
+  var idx=t.getAttribute('data-idx');
+  if(t.checked) Z.sel[idx]=true; else delete Z.sel[idx];
+  var item=t;
+  while(item && item.className!==undefined && String(item.className).indexOf('zip-item')<0) item=item.parentNode;
+  if(item&&item.classList){ if(t.checked) item.classList.add('sel'); else item.classList.remove('sel'); }
+  updateInstBar();
+});
+if(zipSearchEl&&zipSearchEl.addEventListener){
+  var zfTimer=0;
+  zipSearchEl.addEventListener('input', function(){
+    clearTimeout(zfTimer);
+    var v=zipSearchEl.value||'';
+    zfTimer=setTimeout(function(){ Z.filter=v; renderZipList(); updateInstBar(); }, 80);
+  });
+}
+if(zipSelectAllEl&&zipSelectAllEl.addEventListener) zipSelectAllEl.addEventListener('click', function(){
+  var vis=zipFiltered(), all=true;
+  for(var i=0;i<vis.length;i++){ if(!Z.sel[vis[i].idx]){ all=false; break; } }
+  for(var j=0;j<vis.length;j++){ var id=vis[j].idx; if(all) delete Z.sel[id]; else Z.sel[id]=true; }
+  renderZipList(); updateInstBar();
+});
+function selectedRows(){
+  var out=[];
+  for(var i=0;i<Z.rows.length;i++) if(Z.sel[Z.rows[i].idx]) out.push(Z.rows[i]);
+  return out;
+}
+function updateInstBar(){
+  var sel=selectedRows();
+  if(instBarEl) instBarEl.hidden=(Z.rows.length===0);
+  if(installSelEl){
+    installSelEl.disabled=sel.length===0 || Z.installing || Z.scanning;
+    setText(installSelEl, Z.installing ? '安装中…' : ('安装所选 ('+sel.length+')'));
+  }
+  if(instInfoEl){
+    var t='已选 '+sel.length+' 个';
+    if(Z.installing&&Z.inst&&Z.inst.total) t='正在安装 '+n(Z.inst.done)+'/'+n(Z.inst.total)+' · 成功 '+n(Z.inst.ok)+' 失败 '+n(Z.inst.fail);
+    setText(instInfoEl, t);
+  }
+}
+if(cancelScanEl&&cancelScanEl.addEventListener) cancelScanEl.addEventListener('click', function(){
+  exec("'"+MU+"' zips-cancel", function(){}, 5000);
+});
+if(installSelEl&&installSelEl.addEventListener) installSelEl.addEventListener('click', function(){
+  if(Z.installing||Z.scanning) return;
+  var sel=selectedRows(); if(!sel.length) return;
+  var cnt=idCounts(), seen={}, html='<div class="mm">将逐个交给 KernelSU 安装（安装中不可取消当前项）：</div>';
+  for(var i=0;i<sel.length;i++){
+    var r=sel[i], dup=seen[r.id]&&cnt[r.id]>1; seen[r.id]=true;
+    html+='<div class="mm"><b>'+esc(r.name||r.id)+'</b> <span class="id">'+esc(r.id)+'</span><br>'+
+      '包内 '+esc(r.ver||'—')+' ('+esc(r.code||'—')+') → '+(r.instV?('覆盖已装 '+esc(r.instV)):'新增')+
+      (dup?' <span class="badge s-err">重复选择同 id</span>':'')+'</div>';
+  }
+  openConfirm('确认安装所选模块', html, '开始安装', function(){
+    startInstallZips(sel);
+  });
+});
+function startInstallZips(sel){
+  Z.installing=true; Z.itemState={};
+  if(zipDoneEl) zipDoneEl.hidden=true;
+  var csv=sel.map(function(r){ return r.idx; }).join(',');
+  updateInstBar(); renderZipList();
+  spawnTask('install-zips', csv, {
+    onStates:function(p){ if(p.inst&&p.inst.phase) Z.inst=p.inst; updateInstBar(); renderScanProgress(); },
+    onDone:function(rc,out){
+      Z.installing=false;
+      var lines=String(out||'').split('\n'), ok=0, fail=0, logs=[];
+      for(var i=0;i<lines.length;i++){
+        var f=lines[i].replace(/\r$/,'').split('\t');
+        if(f[0]==='ZIPINSTALL'&&f.length>=4){
+          Z.itemState[f[1]]=f[3];
+          if(f[3]==='OK'){ ok++; for(var k=0;k<Z.rows.length;k++) if(Z.rows[k].idx===f[1]){ Z.rows[k].instV=Z.rows[k].ver; Z.rows[k].instC=Z.rows[k].code; } }
+          else fail++;
+        } else if(f[0]==='LOG'||f[0]==='ERROR'){ logs.push(f.slice(1).join('\t')); }
+        else if(f[0]==='ZIPDONE'&&f.length>=3){ ok=n(f[1]); fail=n(f[2]); }
+      }
+      if(rc!==0 && ok===0 && fail===0) logs.push('任务返回 '+rc);
+      if(zipDoneEl){ zipDoneEl.hidden=false; setClass(zipDoneEl,'done-bar'+(fail>0?' warn':'')); setText(zipDoneEl,'已安装 '+ok+' 个 · 失败 '+fail+' 个'); }
+      toast('本地安装结束：成功 '+ok+'，失败 '+fail, fail>0);
+      if(logs.length) setLogs(logs);
+      updateInstBar(); renderZipList();
+      if(ok>0) loadStatus();
+    }
+  });
+}
+if(scanBtnEl&&scanBtnEl.addEventListener) scanBtnEl.addEventListener('click', function(){
+  if(!Z.scanning) startScan(scanSelectedTiers());
+});
+
+/* ---------- 仓库搜索 ---------- */
+function parseRepoTSV(text){
+  var lines=String(text||'').split('\n'), arr=[];
+  for(var i=0;i<lines.length;i++){
+    var line=lines[i].replace(/\r$/,''); if(!line) continue;
+    var f=line.split('\t');
+    if(f.length>=10) arr.push({id:f[0], name:f[1], ver:f[2], authors:f[3], stars:f[4], upd:f[5], meta:f[6]==='1', summary:f[7], instV:f[8], instC:f[9]});
+  }
+  return arr;
+}
+function updateRepoMeta(){
+  if(!repoMetaEl) return;
+  if(R.loading) { setText(repoMetaEl, '正在读取官方索引…'); return; }
+  if(R.loaded) setText(repoMetaEl, '官方索引 '+R.list.length+' 个模块 · 已缓存');
+  else setText(repoMetaEl, '官方仓库索引 · 尚未加载');
+}
+function loadRepo(refresh){
+  if(R.loading||R.busy) return;
+  R.loading=true; updateRepoMeta();
+  function fetchList(){
+    exec("'"+MU+"' repo list", function(r){
+      R.loading=false;
+      if(r.errno!==0){ toast('仓库索引读取失败',true); if(repoMetaEl) setText(repoMetaEl, '索引读取失败：'+(r.stderr||('返回 '+r.errno)).slice(0,80)); R.loaded=false; renderRepoList(); return; }
+      R.list=parseRepoTSV(r.stdout||''); R.loaded=true; R.lastFetch=now(); updateRepoMeta(); renderRepoList();
+    }, 20000);
+  }
+  if(refresh){
+    if(repoMetaEl) setText(repoMetaEl, '正在刷新官方索引…');
+    exec("'"+MU+"' repo refresh", function(r){
+      if(r.errno!==0) toast('索引刷新失败，使用缓存', true);
+      fetchList();
+    }, 20000);
+  } else fetchList();
+}
+function repoFiltered(){
+  var q=(R.filter||'').toLowerCase();
+  if(!q) return R.list;
+  return R.list.filter(function(m){
+    return (m.id||'').toLowerCase().indexOf(q)>=0 || (m.name||'').toLowerCase().indexOf(q)>=0 || (m.authors||'').toLowerCase().indexOf(q)>=0 || (m.summary||'').toLowerCase().indexOf(q)>=0;
+  });
+}
+function renderRepoList(){
+  if(!repoListEl) return;
+  if(R.loading){ setHTML(repoListEl, loadingHTML('正在读取 KernelSU 官方仓库索引…')); return; }
+  if(!R.loaded){ setHTML(repoListEl, emptyHTML('索引尚未就绪','点「刷新索引」拉取官方仓库列表。','')); return; }
+  var list=repoFiltered(), html='';
+  if(!list.length){ setHTML(repoListEl, emptyHTML('没有匹配的模块','换个名称、id 或作者再试。','')); return; }
+  for(var i=0;i<list.length;i++){
+    var m=list[i], inst=m.instV?('已装 '+esc(m.instV)+' ('+esc(m.instC||'—')+')'):'未安装';
+    var same=m.instV&&String(m.instV)===String(m.ver);
+    var tags=(m.meta?'<span class="tag">元模块</span> ':'')+'<span class="tag">官方收录</span>';
+    html+='<article class="item">'+
+      '<div class="item-top"><div class="item-main"><div class="name">'+esc(m.name||m.id)+'</div>'+
+      '<div class="id">'+esc(m.id)+'</div></div></div>'+
+      '<div class="zip-sub">作者 '+esc(m.authors||'—')+' · 版本 '+esc(m.ver||'—')+' · '+inst+'</div>'+
+      '<div class="zip-sub">'+esc(m.summary||'')+'</div>'+
+      '<div class="repo-actions">'+tags+'<span class="grow">★'+esc(m.stars||'0')+' · 更新于 '+esc(String(m.upd||'').slice(0,10))+'</span>'+
+      '<button type="button" class="btn small primary" data-repo="'+esc(m.id)+'">'+(same?'重装':'安装')+'</button></div></article>';
+  }
+  setHTML(repoListEl, html);
+}
+if(repoListEl&&repoListEl.addEventListener) repoListEl.addEventListener('click', function(e){
+  var t=e.target; while(t && t!==repoListEl && !(t.getAttribute && t.getAttribute('data-repo'))) t=t.parentNode;
+  if(!t || t===repoListEl) return;
+  var id=t.getAttribute('data-repo');
+  if(!safeId(id)) return;
+  if(busy||Z.scanning||Z.installing||R.busy){ toast('另一个任务正在运行，请稍候',true); return; }
+  var m=null; for(var i=0;i<R.list.length;i++) if(R.list[i].id===id){ m=R.list[i]; break; }
+  toast('正在解析下载地址…');
+  exec("'"+MU+"' repo resolve "+id, function(r){
+    if(r.errno!==0){ toast('解析下载地址失败：'+(r.stderr||r.errno), true); return; }
+    var url=String(r.stdout||'').trim();
+    var html='<div class="mm"><b>'+esc(m?m.name:id)+'</b> <span class="id">'+esc(id)+'</span><br>'+
+      '官方版本 '+esc(m?m.ver:'—')+' · '+(m&&m.instV?('已装 '+esc(m.instV)+' ('+esc(m.instC)+')'):'未安装')+'</div>'+
+      '<div class="mm">来源：modules.kernelsu.org → GitHub Release<br><span class="zip-path">'+esc(url)+'</span></div>'+
+      '<div class="mm">确认后走现有镜像竞速下载并经 KernelSU 安装。</div>';
+    openConfirm('确认安装官方仓库模块', html, '下载并安装', function(){ startRepoInstall(id); });
+  }, 15000);
+});
+function startRepoInstall(id){
+  if(!safeId(id)) return;
+  R.busy=true; if(repoDoneEl) repoDoneEl.hidden=true;
+  if(repoMetaEl) setText(repoMetaEl, '正在下载并安装 '+id+'…');
+  spawnTask('repo-install', id, {
+    onStates:function(){},
+    onDone:function(rc,out){
+      R.busy=false;
+      var lines=String(out||'').split('\n'), ok=false, logs=[];
+      for(var i=0;i<lines.length;i++){
+        var f=lines[i].replace(/\r$/,'').split('\t');
+        if(f[0]==='ZIPINSTALL'&&f.length>=4){ ok=(f[3]==='OK'); }
+        else if(f[0]==='LOG'||f[0]==='ERROR'){ logs.push(f.slice(1).join('\t')); }
+      }
+      if(ok) toast('安装成功：'+id);
+      else toast('安装未成功，查看执行记录', true);
+      if(repoDoneEl){ repoDoneEl.hidden=false; setClass(repoDoneEl,'done-bar'+(ok?'':' err')); setText(repoDoneEl, ok?('已安装 '+id):('安装失败：'+(logs[logs.length-1]||('返回 '+rc)))); }
+      if(logs.length) setLogs(logs);
+      updateRepoMeta();
+      if(ok){ loadStatus(); loadRepo(false); }
+    }
+  });
+}
+if(repoSearchEl&&repoSearchEl.addEventListener){
+  var rfTimer=0;
+  repoSearchEl.addEventListener('input', function(){
+    clearTimeout(rfTimer); var v=repoSearchEl.value||'';
+    rfTimer=setTimeout(function(){ R.filter=v; renderRepoList(); }, 80);
+  });
+  repoSearchEl.addEventListener('keydown', function(e){ if(e.key==='Enter'){ clearTimeout(rfTimer); R.filter=repoSearchEl.value||''; renderRepoList(); } });
+}
+if(repoSearchBtnEl&&repoSearchBtnEl.addEventListener) repoSearchBtnEl.addEventListener('click', function(){
+  R.filter=(repoSearchEl&&repoSearchEl.value)||''; if(!R.loaded&&!R.loading) loadRepo(false); else renderRepoList();
+});
+if(repoRefreshEl&&repoRefreshEl.addEventListener) repoRefreshEl.addEventListener('click', function(){ loadRepo(true); });
+
+/* ---------- 设置 / 通用弹窗 ---------- */
+function openConfirm(title, bodyHtml, okLabel, cb){
+  var tt=q('mTitle');
+  if(tt) tt.textContent=title;
+  if(mBody) setHTML(mBody, bodyHtml);
+  if(mUpdate) setText(mUpdate, okLabel||'确认');
+  modalAction=cb;
+  modal.hidden=false;
+}
+function renderMirrorResults(){
+  if(mirrorTestInfoEl) setText(mirrorTestInfoEl, MIR.lastAt ? ('上次测试 '+fmtAgo(MIR.lastAt)) : '');
+}
+function onStatusLoaded(){
+  if(modeSel){
+    var cur=modeSel.value;
+    var opts='<option value="auto">自动 · 全部镜像并发测速</option>';
+    var seen={};
+    for(var i=0;i<mirrorsArr.length;i++){
+      var m=mirrorsArr[i]; if(!m.name||seen[m.name]) continue; seen[m.name]=true;
+      opts+='<option value="'+esc(m.name)+'">'+esc(m.name==='direct'?'仅直连原始地址':('仅 '+m.name))+'</option>';
+    }
+    if(!mirrorsArr.length){
+      opts+='<option value="direct">仅直连原始地址</option><option value="gh-proxy">仅 gh-proxy</option><option value="ghfast">仅 ghfast</option><option value="moeyy">仅 github.moeyy.xyz</option><option value="gitmirror">仅 hub.gitmirror.com</option>';
+    }
+    setHTML(modeSel, opts);
+    modeSel.value=cur;
+  }
+  if(mirrorConfEl && mirrorsArr.length){
+    var txt='';
+    for(var j=0;j<mirrorsArr.length;j++){ var x=mirrorsArr[j]; txt+=x.name+'|'+x.tpl+'|'+x.to+'\n'; }
+    mirrorConfEl.value=txt;
+  }
+  if(bootSwitchEl){ bootSwitchEl.setAttribute('aria-checked', bootCheckOn?'true':'false'); }
+  renderMirrorResults();
+}
+if(mirrorTestEl&&mirrorTestEl.addEventListener) mirrorTestEl.addEventListener('click', function(){
+  if(mirrorTestEl.disabled) return;
+  mirrorTestEl.disabled=true;
+  if(mirrorTestInfoEl) setText(mirrorTestInfoEl, '正在测试所有镜像…');
+  if(mirrorResultsEl) setHTML(mirrorResultsEl, '');
+  exec("'"+MU+"' mirrors test", function(r){
+    mirrorTestEl.disabled=false;
+    if(r.errno!==0){ toast('镜像测速失败：'+(r.stderr||r.errno), true); if(mirrorTestInfoEl) setText(mirrorTestInfoEl,'测试失败'); return; }
+    var lines=String(r.stdout||'').split('\n'), html='', res={};
+    for(var i=0;i<lines.length;i++){
+      var line=lines[i].replace(/\r$/,''); if(!line) continue;
+      var f=line.split('\t'); if(f.length<4) continue;
+      var ok=f[1]==='OK', ms=n(f[2]), code=f[3];
+      res[f[0]]={ok:ok, ms:ms, code:code};
+      var cls=!ok?'err':(ms<=300?'ok':(ms<=1200?'warn':''));
+      html+='<div class="mirror-row"><span class="nm">'+esc(f[0])+'</span><span class="rs '+cls+'">'+(ok?(ms+' ms'):'失败')+'</span><span>HTTP '+esc(code)+'</span></div>';
+    }
+    if(mirrorResultsEl) setHTML(mirrorResultsEl, html || '<div class="hint">没有可测试的镜像条目</div>');
+    MIR.results=res; MIR.lastAt=now(); renderMirrorResults();
+  }, 15000);
+});
+if(mirrorSaveConfEl&&mirrorSaveConfEl.addEventListener) mirrorSaveConfEl.addEventListener('click', function(){
+  var txt=(mirrorConfEl&&mirrorConfEl.value)||'';
+  if(!txt.trim()){ if(mirrorMsgEl) setText(mirrorMsgEl,'配置为空'); return; }
+  var b64='';
+  try{ b64=b64utf8(txt); }catch(e){ toast('编码失败',true); return; }
+  exec("'"+MU+"' mirrors set-conf "+b64, function(r){
+    if(r.errno!==0){
+      var msg=String(r.stderr||'校验失败').replace(/\s+$/,'');
+      if(mirrorMsgEl) setText(mirrorMsgEl, msg);
+      toast('镜像源校验失败：'+msg, true);
+      return;
+    }
+    if(mirrorMsgEl) setText(mirrorMsgEl, '已保存');
+    toast('自定义镜像源已保存');
+    loadStatus();
+  }, 10000);
+});
+if(mirrorResetConfEl&&mirrorResetConfEl.addEventListener) mirrorResetConfEl.addEventListener('click', function(){
+  openConfirm('恢复默认镜像源', '<div class="mm">将把 mirrors.conf 恢复为内置 5 个镜像，当前自定义项会丢失。</div>', '恢复默认', function(){
+    exec("'"+MU+"' mirrors reset-conf", function(r){
+      if(r.errno!==0){ toast('恢复失败：'+(r.stderr||r.errno), true); return; }
+      toast('已恢复默认镜像源');
+      if(mirrorMsgEl) setText(mirrorMsgEl,'已恢复默认');
+      loadStatus();
+    }, 8000);
+  });
+});
+if(bootSwitchEl&&bootSwitchEl.addEventListener) bootSwitchEl.addEventListener('click', function(){
+  var prev=bootCheckOn, val=prev?0:1;
+  bootCheckOn=!!val; bootSwitchEl.setAttribute('aria-checked', bootCheckOn?'true':'false');
+  exec("'"+MU+"' bootcheck set "+val, function(r){
+    if(r.errno!==0){
+      bootCheckOn=prev; bootSwitchEl.setAttribute('aria-checked', prev?'true':'false');
+      toast('保存开机检查开关失败：'+(r.stderr||r.errno), true);
+    } else {
+      toast(val?'已开启：每次开机后自动检查一次':'已关闭开机检查');
+    }
+  }, 8000);
+});
+
+/* 初始化：按 hash 定位页签（不重发 status；旧页面无 # 默认更新） */
+(function(){
+  var h='';
+  try{ h=String((typeof location!=='undefined'&&location.hash)||'').replace('#',''); }catch(e){}
+  if(h==='install'){ setTab('install'); }
+  else if(h==='settings'){ setTab('settings'); }
+})();
 renderOpts();
 loadStatus();
 })();

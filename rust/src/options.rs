@@ -148,3 +148,12 @@ pub fn get_output_line(opt_file: &Path, ksud: &Path) -> String {
 pub fn parse_opt_line(line: &str) -> Option<u8> {
     line.strip_prefix("OPT=").and_then(parse_mode)
 }
+
+/// 严格解析 0/1 开关值。
+pub fn parse_boot_check(v: &str) -> Option<u8> {
+    match v.trim() {
+        "0" => Some(0),
+        "1" => Some(1),
+        _ => None,
+    }
+}

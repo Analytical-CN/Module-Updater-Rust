@@ -101,3 +101,22 @@ mu action | hotinstall | uninstall | prop <file> <key>
 - LSPosed 小模块 `HookEntry.java` 改为直接执行 `'<模块>/scripts/mu' hook trigger|update|urls`，去掉每次触发的 `sh`（重新执行 `sh hook/build.sh` 生成 APK，已校验签名与 dex 字符串）。
 - WebUI 轮询下限 70→100ms、退避 140/180/240ms（仍保留 10fps 级进度刷新）；空闲零轮询不变。
 - 未做项：curl 单进程 `-Z/--parallel` 经实测会等全部传输结束后才输出（丢提前取消/404 快速失败），不采用。
+
+## 扩展命令（beta1001+）
+
+```
+mu scan-zips t1|t2|t3[,t2,t3]     本机 zip 三档扫描（只读；写 MU_ZIPS manifest）
+mu zips-cancel                    取消进行中的扫描
+mu install-zips <idx,idx,...>     按 manifest 索引批量串行安装（≤20，未知索引整批拒绝）
+mu repo refresh|list|resolve <id>|install <id>   KernelSU 官方索引缓存/搜索/详情解析/安装
+mu mirrors test|set-conf <b64>|reset-conf       镜像并发测速/校验保存/恢复默认
+mu bootcheck get|set <0|1>        开机检查开关（模块根 boot_check + module config）
+mu bootcheck-run                  service.sh 调用：等开机/探网/静默 check（不自动安装）
+```
+
+新增运行时文件（`/data/local/tmp/`，均可用环境变量覆盖）：
+`MU_ZIPS`(module-updater.zips)、`MU_ZIPSTATE`、`MU_ZIPSTOP`、`MU_INSTSTATE`、`MU_REPO_INDEX`、`MU_REPO_ZIP`、`MU_CHANGELOG`；
+测试缝隙：`MU_SCAN_ROOT`、`MU_SCAN_PRIVATE_ROOT`、`MU_BOOTCOMPLETED_FILE`、`MU_SKIP_BOOT_WAIT`、`MU_BOOT_WAIT_SECS`、`MU_NET_WAIT_SECS`、`MU_NETCHECK_URL`。
+`status` 追加 `BOOTCHECK=`、`MIRRORS`、`CHANGELOG`；`poll` 追加 `ZIPS`（可带 offset 增量）、`ZIPSTATE`、`INSTSTATE` 段，旧输出兼容。
+WebUI：顶部三页签 `更新 | 安装 | 设置`；「安装」含 `本地安装 | 仓库搜索`；「设置」含镜像模式/测速/自定义源、自动更新、开机检查。
+限制：只扫描 `.zip` 文件名（微信/QQ 哈希无扩展名文件不覆盖）；ZIP 仅支持 method 0/8、非加密、非 ZIP64、根级 `module.prop`。

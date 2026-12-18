@@ -120,6 +120,7 @@ WebUI 底部「自动更新」是三段式开关（保存在模块目录 `option
 ├── customize.sh          # 安装器入口
 ├── hotinstall.sh         # 热安装回执（转发 scripts/mu hotinstall）
 ├── uninstall.sh          # 卸载清理（转发 scripts/mu uninstall）
+├── service.sh            # 可选开机一次性检查（boot_check=1 时等开机/探网/只检测后退出）
 ├── mirrors.conf          # 内置镜像表
 ├── scripts/
 │   ├── mu                # Rust 主程序（Android arm64，全部逻辑所在）
@@ -171,6 +172,12 @@ sh test/sim.sh
 sh test/hook_sim.sh
 sh test/persist_test.sh
 sh test/perm_test.sh
+python3 test/scan_fixtures.py
+sh test/zip_install_test.sh
+sh test/repo_test.sh
+sh test/mirrors_conf_test.sh
+sh test/bootcheck_test.sh
+node test/ui_features_test.js
 node test/ui_options_test.js
 
 # 基准（shell 旧实现 vs Rust 实现）

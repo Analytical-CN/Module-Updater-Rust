@@ -16,9 +16,13 @@ pub struct Prop {
 
 /// 一次读完 module.prop 的五个字段（对应 mu_parse_prop）。
 pub fn parse_prop(path: &Path) -> Prop {
+    parse_prop_text(&read_text(path))
+}
+
+/// 从 module.prop 文本解析（本机 zip 扫描复用）。
+pub fn parse_prop_text(content: &str) -> Prop {
     let mut p = Prop::default();
-    let content = read_text(path);
-    for line in split_lines(&content) {
+    for line in split_lines(content) {
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
@@ -46,6 +50,7 @@ pub struct Manifest {
     pub rcode: String,
     pub rver: String,
     pub zip: String,
+    pub changelog: String,
 }
 
 fn after_key<'a>(s: &'a str, key: &str) -> Option<&'a str> {
@@ -87,7 +92,81 @@ pub fn parse_manifest_text(s: &str) -> Manifest {
     if let Some(z) = string_field(s, "zipUrl") {
         m.zip = z;
     }
+    m.changelog = changelog_field(s).unwrap_or_default();
     m
+}
+
+/// 读取 JSON 字符串字面量（pos 指向起始 `"`），返回 (解码值, 结束后位置)。
+fn json_str_at(s: &str, pos: usize) -> Option<(String, usize)> {
+    let b = s.as_bytes();
+    if b.get(pos) != Some(&b'"') {
+        return None;
+    }
+    let mut i = pos + 1;
+    let mut out = String::new();
+    while i < b.len() {
+        let c = b[i];
+        if c == b'"' {
+            return Some((out, i + 1));
+        }
+        if c == b'\\' {
+            i += 1;
+            let e = *b.get(i)?;
+            match e {
+                b'n' => out.push('\n'),
+                b't' => out.push('\t'),
+                b'r' => out.push('\r'),
+                b'b' => out.push('\u{8}'),
+                b'f' => out.push('\u{c}'),
+                b'u' => {
+                    let h = s.get(i + 1..i + 5)?;
+                    let v = u32::from_str_radix(h, 16).ok()?;
+                    out.push(char::from_u32(v).unwrap_or(' '));
+                    i += 4;
+                }
+                x => out.push(x as char),
+            }
+            i += 1;
+        } else {
+            let ch = s[i..].chars().next()?;
+            out.push(ch);
+            i += ch.len_utf8();
+        }
+    }
+    None
+}
+
+/// changelog 可能是字符串或字符串数组；其它类型忽略。
+fn changelog_field(s: &str) -> Option<String> {
+    let rest = after_key(s, "changelog")?;
+    let rest = after_first_colon(rest);
+    let rest = rest.trim_start();
+    if rest.starts_with('"') {
+        return json_str_at(rest, 0).map(|x| x.0);
+    }
+    if rest.starts_with('[') {
+        let mut parts = Vec::new();
+        let mut i = 1usize;
+        let b = rest.as_bytes();
+        loop {
+            while i < b.len() && (b[i] as char).is_ascii_whitespace()
+                || (i < b.len() && b[i] == b',')
+            {
+                i += 1;
+            }
+            if i >= b.len() || b[i] == b']' {
+                break;
+            }
+            if b[i] != b'"' {
+                return None;
+            }
+            let (v, ni) = json_str_at(rest, i)?;
+            parts.push(v);
+            i = ni;
+        }
+        return Some(parts.join("\n"));
+    }
+    None
 }
 
 pub fn parse_manifest_file(path: &Path) -> Manifest {

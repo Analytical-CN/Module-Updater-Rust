@@ -15,13 +15,17 @@ mod ctx;
 mod desc;
 mod fetch;
 mod hookctl;
+mod install;
 mod lock;
 mod manifest;
 mod mirrors;
 mod options;
+mod repo;
 mod scan;
+mod scan_zips;
 mod state;
 mod util;
+mod zip;
 
 use std::path::Path;
 
@@ -60,6 +64,12 @@ fn run() -> i32 {
         "hotinstall",
         "uninstall",
         "prop",
+        "scan-zips",
+        "zips-cancel",
+        "install-zips",
+        "repo",
+        "bootcheck",
+        "bootcheck-run",
     ];
 
     let (sub, args): (String, Vec<String>) = if KNOWN.contains(&stem.as_str()) {
@@ -117,6 +127,54 @@ fn run() -> i32 {
             cmd_hook::cmd_uninstall(&mut ctx)
         }
         "prop" => cmd_hook::cmd_prop(&args),
+        "scan-zips" => {
+            let paths = ctx::Paths::detect();
+            let tiers = args.first().map(String::as_str).unwrap_or("t1");
+            scan_zips::cmd_scan_zips(&paths, tiers)
+        }
+        "zips-cancel" => {
+            let paths = ctx::Paths::detect();
+            scan_zips::cmd_zips_cancel(&paths)
+        }
+        "install-zips" => {
+            let paths = ctx::Paths::detect();
+            let csv = args.first().map(String::as_str).unwrap_or("");
+            scan_zips::cmd_install_zips(&paths, csv)
+        }
+        "repo" => {
+            let paths = ctx::Paths::detect();
+            match args.first().map(String::as_str).unwrap_or("") {
+                "refresh" => repo::cmd_repo_refresh(&paths),
+                "list" => repo::cmd_repo_list(&paths),
+                "install" => {
+                    repo::cmd_repo_install(&paths, args.get(1).map(String::as_str).unwrap_or(""))
+                }
+                "resolve" => {
+                    match repo::resolve_zip(&paths, args.get(1).map(String::as_str).unwrap_or("")) {
+                        Ok(u) => {
+                            println!("{}", u);
+                            0
+                        }
+                        Err(e) => {
+                            eprintln!("{}", e);
+                            1
+                        }
+                    }
+                }
+                _ => {
+                    eprintln!("用法: repo refresh | list | install <id>");
+                    1
+                }
+            }
+        }
+        "bootcheck" => {
+            let mut ctx = ctx::Ctx::new();
+            cmd_hook::cmd_bootcheck(&mut ctx, &args)
+        }
+        "bootcheck-run" => {
+            let mut ctx = ctx::Ctx::new();
+            cmd_hook::cmd_bootcheck_run(&mut ctx)
+        }
         _ => usage(),
     }
 }

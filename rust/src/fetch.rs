@@ -256,16 +256,20 @@ pub fn pick_fetch(curl: &Path, tmp: &Path, id: &str, url: &str, entries: &[Strin
     best_m
 }
 
-/// 对应 mu_download：用选定镜像下载 zip，校验前两字节为 PK。
-pub fn download(curl: &Path, tmp: &Path, id: &str, url: &str, tpl: Option<String>) {
+/// 下载到指定文件（仓库安装/更新共用）：成功要求 curl -f 成功且前两字节为 PK。
+pub fn download_to(
+    curl: &Path,
+    zfile: &Path,
+    efile: &Path,
+    url: &str,
+    tpl: Option<String>,
+) -> bool {
     let tpl = match tpl {
         Some(t) if !t.is_empty() => t,
         _ => "{URL}".to_string(),
     };
     let u = expand(&tpl, url);
-    let zfile = tmp.join(format!("z.{}", id));
-    let efile = tmp.join(format!("e.{}", id));
-    let stderr = File::create(&efile)
+    let stderr = File::create(efile)
         .map(Stdio::from)
         .unwrap_or_else(|_| Stdio::null());
     let ok = Command::new(curl)
@@ -273,7 +277,7 @@ pub fn download(curl: &Path, tmp: &Path, id: &str, url: &str, tpl: Option<String
         .arg("-m")
         .arg("180")
         .arg("-o")
-        .arg(&zfile)
+        .arg(zfile)
         .arg(&u)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -283,18 +287,28 @@ pub fn download(curl: &Path, tmp: &Path, id: &str, url: &str, tpl: Option<String
         .unwrap_or(false);
     let mut pk = false;
     if ok {
-        if let Ok(mut f) = File::open(&zfile) {
+        if let Ok(mut f) = File::open(zfile) {
             let mut b = [0u8; 2];
             if f.read_exact(&mut b).is_ok() && &b == b"PK" {
                 pk = true;
             }
         }
     }
+    if !pk {
+        let _ = fs::remove_file(zfile);
+    }
+    pk
+}
+
+/// 对应 mu_download：下载模块 zip 并写 DL_OK / DL_FAIL。
+pub fn download(curl: &Path, tmp: &Path, id: &str, url: &str, tpl: Option<String>) {
+    let zfile = tmp.join(format!("z.{}", id));
+    let efile = tmp.join(format!("e.{}", id));
+    let pk = download_to(curl, &zfile, &efile, url, tpl);
     let dlfile = tmp.join(format!("dl.{}", id));
     if pk {
         let _ = fs::write(&dlfile, b"DL_OK\n");
     } else {
-        let _ = fs::remove_file(&zfile);
         let _ = fs::write(&dlfile, b"DL_FAIL\n");
     }
 }

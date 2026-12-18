@@ -198,6 +198,13 @@ pub fn check_one(paths: &Paths, m: &ModEntry) {
         return;
     }
     let mf = parse_manifest_file(&jf);
+    // 更新说明侧车（空则删旧文件）
+    let chgf = tmp_dir.join(format!("chg.{}", m.id));
+    if mf.changelog.trim().is_empty() {
+        let _ = fs::remove_file(&chgf);
+    } else {
+        let _ = fs::write(&chgf, mf.changelog.as_bytes());
+    }
     let rcode = mf.rcode;
     let rver = if mf.rver.is_empty() {
         "-".into()
@@ -501,4 +508,44 @@ pub fn read_result_rows(paths: &Paths) -> Vec<Row> {
 /// 供 update 预取逻辑过滤：某个 id 的下载结果（DL_OK / DL_FAIL / 空）。
 pub fn read_dl(paths: &Paths, id: &str) -> String {
     first_line(&paths.tmp_dir.join(format!("dl.{}", id)))
+}
+
+/// 把本次检测到的更新说明汇总写入侧车文件（仅 status=update 的模块）。
+pub fn write_changelog_cache(paths: &Paths, rows: &[Row]) {
+    let mut out = String::new();
+    for r in rows {
+        if r.status != "update" {
+            continue;
+        }
+        let raw = read_text(&paths.tmp_dir.join(format!("chg.{}", r.id)));
+        if raw.trim().is_empty() {
+            continue;
+        }
+        let mut collapsed = String::new();
+        let mut sp = false;
+        for c in raw.chars() {
+            if c == '\n' || c == '\r' || c == '\t' || c == ' ' {
+                if !sp && !collapsed.is_empty() {
+                    collapsed.push(' ');
+                }
+                sp = true;
+            } else if !c.is_control() {
+                collapsed.push(c);
+                sp = false;
+            }
+        }
+        let txt: String = collapsed.trim().chars().take(300).collect();
+        if txt.is_empty() {
+            continue;
+        }
+        let line = format!("{}\t{}\n", r.id, txt);
+        if out.len() + line.len() > 8192 {
+            break;
+        }
+        out.push_str(&line);
+    }
+    let tmp = format!("{}.tmp", paths.changelog_file.display());
+    if fs::write(&tmp, out.as_bytes()).is_ok() {
+        let _ = fs::rename(&tmp, &paths.changelog_file);
+    }
 }

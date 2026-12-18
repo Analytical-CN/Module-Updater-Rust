@@ -46,6 +46,15 @@ pub struct Paths {
     pub opt_file: PathBuf,
     pub mode_file: PathBuf,
     pub conf_file: PathBuf,
+    pub zip_manifest: PathBuf,
+    pub zip_cache: PathBuf,
+    pub zip_state: PathBuf,
+    pub zip_stop: PathBuf,
+    pub inst_state: PathBuf,
+    pub repo_index: PathBuf,
+    pub repo_zip: PathBuf,
+    pub changelog_file: PathBuf,
+    pub boot_check_file: PathBuf,
 }
 
 impl Paths {
@@ -70,10 +79,37 @@ impl Paths {
                 "MU_STREAM",
                 "/data/local/tmp/module-updater.stream",
             )),
-            lock_dir: PathBuf::from(env_or(
-                "MU_LOCK_DIR",
-                "/data/local/tmp/module-updater.lock",
+            lock_dir: PathBuf::from(env_or("MU_LOCK_DIR", "/data/local/tmp/module-updater.lock")),
+            zip_manifest: PathBuf::from(env_or("MU_ZIPS", "/data/local/tmp/module-updater.zips")),
+            zip_cache: PathBuf::from(format!(
+                "{}.cache",
+                env_or("MU_ZIPS", "/data/local/tmp/module-updater.zips")
             )),
+            zip_state: PathBuf::from(env_or(
+                "MU_ZIPSTATE",
+                "/data/local/tmp/module-updater.zipstate",
+            )),
+            zip_stop: PathBuf::from(env_or(
+                "MU_ZIPSTOP",
+                "/data/local/tmp/module-updater.zipstop",
+            )),
+            inst_state: PathBuf::from(env_or(
+                "MU_INSTSTATE",
+                "/data/local/tmp/module-updater.inststate",
+            )),
+            repo_index: PathBuf::from(env_or(
+                "MU_REPO_INDEX",
+                "/data/local/tmp/module-updater.repo-index",
+            )),
+            repo_zip: PathBuf::from(env_or(
+                "MU_REPO_ZIP",
+                "/data/local/tmp/module-updater.repo-zips",
+            )),
+            changelog_file: PathBuf::from(env_or(
+                "MU_CHANGELOG",
+                "/data/local/tmp/module-updater.changelog",
+            )),
+            boot_check_file: root.join("boot_check"),
             root,
         }
     }

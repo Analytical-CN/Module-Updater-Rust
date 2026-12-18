@@ -1,16 +1,16 @@
 //! check / update 两个主链路命令。
 
-use std::fs::{self, File};
+use std::fs;
 use std::path::Path;
-use std::process::{Command, Stdio};
 
 use crate::ctx::{env_or, Ctx};
 use crate::desc;
 use crate::fetch;
+use crate::install;
 use crate::options;
 use crate::scan;
 use crate::state;
-use crate::util::{parse_digits, read_text, split_lines};
+use crate::util::parse_digits;
 
 fn guard_from_env(def: i64) -> u64 {
     let s = env_or("MU_SCAN_GUARD", &def.to_string());
@@ -39,6 +39,8 @@ pub fn cmd_check(ctx: &mut Ctx) -> i32 {
     };
     let (total, upd, err, stg, mod_total) = (st.done, st.upd, st.err, st.stg, st.mod_total);
     scan::result_cache(&paths);
+    let rows_for_chg = scan::read_result_rows(&paths);
+    scan::write_changelog_cache(&paths, &rows_for_chg);
     let d = desc::scan_result_text(total, upd, err, stg);
     desc::set(&mut ctx.desc, &mut ctx.lock, &d, &paths.tmp_dir);
     if ctx.options.prompt && !ctx.options.auto && upd > 0 {
@@ -226,30 +228,11 @@ pub fn cmd_update(ctx: &mut Ctx) -> i32 {
             continue;
         }
         ctx.out(&format!("INSTALL\t{}\tSTART", row.id));
-        let outfile = paths.tmp_dir.join(format!("out.{}", row.id));
-        let rc = match File::create(&outfile) {
-            Ok(f) => {
-                let f2 = f.try_clone().ok();
-                let mut cmd = Command::new(&paths.ksud);
-                cmd.arg("module").arg("install").arg(&zfile);
-                cmd.stdin(Stdio::null()).stdout(Stdio::from(f));
-                if let Some(f2) = f2 {
-                    cmd.stderr(Stdio::from(f2));
-                } else {
-                    cmd.stderr(Stdio::null());
-                }
-                cmd.status().map(|s| s.success()).unwrap_or(false)
-            }
-            Err(_) => false,
-        };
-        // 安装器输出转成 LOG 行（协议要求 LOG<TAB>内容），最多 40 行
-        let content = read_text(&outfile);
-        for (i, l) in split_lines(&content).iter().enumerate() {
-            if i >= 40 {
-                break;
-            }
+        let r = install::install_archive(&paths.ksud, &paths.tmp_dir, &row.id, &zfile, 40);
+        for l in &r.lines {
             ctx.out(&format!("LOG\t{}", l));
         }
+        let rc = r.ok;
         if rc {
             ctx.out(&format!("INSTALL\t{}\tOK", row.id));
             installed += 1;
@@ -307,6 +290,7 @@ pub fn cmd_update(ctx: &mut Ctx) -> i32 {
     );
     // 安装后的状态（待重启/已最新）需要重新检测才有准确明细，旧缓存不再可信
     let _ = fs::remove_file(&paths.result_file);
+    let _ = fs::remove_file(&paths.changelog_file);
     ctx.out(&format!("STG\t{}", stg_total));
     ctx.out(&format!("BADGE\t{}", remain));
     ctx.lock.release();

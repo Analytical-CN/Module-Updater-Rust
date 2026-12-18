@@ -8,7 +8,7 @@ OUT = os.path.join(ROOT, "Module-Updater-beta1001.zip")
 
 FILES = [
     "module.prop", "action.sh", "customize.sh", "hotinstall.sh",
-    "uninstall.sh", "mirrors.conf",
+    "uninstall.sh", "service.sh", "mirrors.conf",
     # Rust 主程序 + 兼容垫片（垫片保留原脚本名，一行 exec 转发到 scripts/mu）
     "scripts/mu", "scripts/check.sh", "scripts/update.sh", "scripts/mirrors.sh",
     "scripts/status.sh", "scripts/options.sh", "scripts/hook.sh", "scripts/hook_ctl.sh",
