@@ -1,7 +1,6 @@
 //! check / update 两个主链路命令。
 
 use std::fs;
-use std::path::Path;
 
 use crate::ctx::{env_or, Ctx};
 use crate::desc;
@@ -18,11 +17,6 @@ fn guard_from_env(def: i64) -> u64 {
         Some(n) if n > 0 => n as u64,
         _ => def as u64,
     }
-}
-
-fn is_staged(ctx: &Ctx, id: &str) -> bool {
-    ctx.paths.modules_dir.join(id).join("update").exists()
-        || Path::new("/data/adb/modules_update").join(id).is_dir()
 }
 
 /// 对应 check.sh：只检测，不回装。
@@ -100,7 +94,9 @@ pub fn cmd_check(ctx: &mut Ctx) -> i32 {
 }
 
 /// 对应 update.sh：扫描 → 并发下载 → 逐个安装（串行 + 跨进程锁）。
-pub fn cmd_update(ctx: &mut Ctx) -> i32 {
+/// silent=true 用于自动更新 / LSPosed Hook / 管理器 Action 等无界面静默链路；
+/// WebUI 手动「更新全部」传 false，不受「无交互安装」开关影响。
+pub fn cmd_update(ctx: &mut Ctx, silent: bool) -> i32 {
     if ctx.human {
         // 原实现把 fd1/fd2 重定向到 /dev/null，仅通过 fd3 回结论
         ctx.proto = false;
@@ -228,15 +224,18 @@ pub fn cmd_update(ctx: &mut Ctx) -> i32 {
             continue;
         }
         ctx.out(&format!("INSTALL\t{}\tSTART", row.id));
-        let r = install::install_archive(&paths.ksud, &paths.tmp_dir, &row.id, &zfile, 40);
-        for l in &r.lines {
-            ctx.out(&format!("LOG\t{}", l));
-        }
+        let _ = scan::repair_stale_staged(&paths, &row.id);
+        let r = install::install_archive(&paths, &row.id, &zfile, silent, |l| {
+            ctx.out(&format!("LOG\t{}", l))
+        });
         let rc = r.ok;
         if rc {
             ctx.out(&format!("INSTALL\t{}\tOK", row.id));
+            if row.id != crate::ctx::MODULE_ID {
+                crate::support::add(&paths, 1);
+            }
             installed += 1;
-            if is_staged(ctx, &row.id) {
+            if scan::is_staged(&paths, &row.id) {
                 new_stg += 1;
             }
         } else {

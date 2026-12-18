@@ -49,19 +49,24 @@ pub fn cmd_hook(ctx: &mut Ctx, args: &[String]) -> i32 {
     match cmd {
         "trigger" => match ctx.options.mode {
             1 => {
-                ctx.out("MU_HOOK\tPROMPT");
+                // 仅检查：自动检测并回写 module.prop 描述，不弹窗、不安装
+                ctx.out("MU_HOOK\tCHECK");
                 cmd_check(ctx)
             }
             2 => {
+                ctx.out("MU_HOOK\tPROMPT");
+                cmd_check(ctx)
+            }
+            3 => {
                 ctx.out("MU_HOOK\tAUTO");
-                cmd_update(ctx)
+                cmd_update(ctx, true)
             }
             _ => {
                 ctx.out("MU_HOOK\tSKIP");
                 0
             }
         },
-        "update" => cmd_update(ctx),
+        "update" => cmd_update(ctx, true),
         _ => {
             eprintln!("用法: hook.sh urls|trigger|update");
             1
@@ -69,15 +74,18 @@ pub fn cmd_hook(ctx: &mut Ctx, args: &[String]) -> i32 {
     }
 }
 
-/// 对应 action.sh：管理器模块页「执行」按钮，默认只检测，自动安装模式才直接更新。
+/// 对应 action.sh：管理器模块页「执行」按钮，按四段式模式执行：关闭跳过、仅检查/弹窗先检测、自动安装直接更新。
 pub fn cmd_action(ctx: &mut Ctx) -> i32 {
     let paths = ctx.paths.clone();
     ctx.options = options::load(&paths.opt_file, &paths.ksud);
     ctx.human = true;
-    if ctx.options.auto {
-        cmd_update(ctx)
-    } else {
-        cmd_check(ctx)
+    match ctx.options.mode {
+        1 | 2 => cmd_check(ctx),
+        3 => cmd_update(ctx, true),
+        _ => {
+            ctx.human_line("Module Updater：自动更新已关闭，未执行检测。");
+            0
+        }
     }
 }
 
@@ -86,18 +94,187 @@ fn hook_ctl_available(ctx: &Ctx) -> bool {
     scripts.join("hook_ctl.sh").is_file() || scripts.join("mu").is_file()
 }
 
-/// 对应 hotinstall.sh：热安装回执，恢复本地缓存并按开关同步小模块 APK。
+/// 读取 LSPosed Hook 开关：模块目录文件优先，缺失时回退 KernelSU module config，默认 0。
+pub fn lsp_hook_value(paths: &Paths) -> u8 {
+    let t = read_text(&paths.lsp_hook_file);
+    if let Some(v) = options::parse_switch(t.trim()) {
+        return v;
+    }
+    options::parse_switch(&options::config_get(&paths.ksud, "lsp_hook")).unwrap_or(0)
+}
+
+/// `mu lsp-hook get|set <0|1>`：独立控制随包 LSPosed 小模块的安装/卸载。
+pub fn cmd_lsp_hook(ctx: &mut Ctx, args: &[String]) -> i32 {
+    let paths = ctx.paths.clone();
+    match args.first().map(String::as_str) {
+        Some("get") => {
+            ctx.out(&format!("LSPHOOK={}", lsp_hook_value(&paths)));
+            0
+        }
+        Some("set") => {
+            let val = match options::parse_switch(args.get(1).map(String::as_str).unwrap_or("")) {
+                Some(v) => v,
+                None => {
+                    eprintln!("用法: lsp-hook set <0|1>");
+                    return 1;
+                }
+            };
+            if hook_ctl_available(ctx) {
+                let action = if val == 1 { "install" } else { "uninstall" };
+                let rc = run_hook_ctl(ctx, action);
+                if rc != 0 {
+                    eprintln!(
+                        "LSPosed Hook {}失败",
+                        if val == 1 { "安装" } else { "卸载" }
+                    );
+                    return 1;
+                }
+            }
+            if fs::write(&paths.lsp_hook_file, format!("{}\n", val).as_bytes()).is_err() {
+                return 1;
+            }
+            options::config_set(&paths.ksud, "lsp_hook", &val.to_string());
+            ctx.out(&format!("LSPHOOK={}", val));
+            0
+        }
+        _ => {
+            eprintln!("用法: lsp-hook get | set <0|1>");
+            1
+        }
+    }
+}
+
+/// 读取无交互安装开关：模块目录文件优先，缺失时回退 module config，默认 0。
+pub fn no_interactive_value(paths: &Paths) -> u8 {
+    options::flag_value(&paths.no_interactive_file, &paths.ksud, "no_interactive")
+}
+
+/// `mu no-interactive get|set <0|1>`：安装时隐藏 getevent，让音量键脚本走默认分支。
+pub fn cmd_no_interactive(ctx: &mut Ctx, args: &[String]) -> i32 {
+    let paths = ctx.paths.clone();
+    match args.first().map(String::as_str) {
+        Some("get") => {
+            ctx.out(&format!("NOINTERACTIVE={}", no_interactive_value(&paths)));
+            0
+        }
+        Some("set") => {
+            let val = match options::parse_switch(args.get(1).map(String::as_str).unwrap_or("")) {
+                Some(v) => v,
+                None => {
+                    eprintln!("用法: no-interactive set <0|1>");
+                    return 1;
+                }
+            };
+            if fs::write(&paths.no_interactive_file, format!("{}\n", val).as_bytes()).is_err() {
+                return 1;
+            }
+            options::config_set(&paths.ksud, "no_interactive", &val.to_string());
+            ctx.out(&format!("NOINTERACTIVE={}", val));
+            0
+        }
+        _ => {
+            eprintln!("用法: no-interactive get | set <0|1>");
+            1
+        }
+    }
+}
+
+const LEGACY_MODULE_IDS: &[&str] = &["module_updater", "modules_updater"];
+
+/// 旧 id 迁移与残留清理（仅正式新 id 根目录执行，宿主测试根目录名不匹配时自动跳过）：
+///
+/// - 新命名空间缺失的偏好从旧 module config 继承；
+/// - 移除同级旧模块目录、旧配置目录与旧 id 的 KernelSU hot_install_trash 备份目录；
+/// - 保留新 id 自己的回收站与状态文件。
+fn cleanup_legacy_install(paths: &Paths) {
+    let cur = paths
+        .root
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("");
+    if cur != crate::ctx::MODULE_ID {
+        return;
+    }
+    let ksu_root = paths.ksud.parent().and_then(|p| p.parent());
+    if let Some(ksu_root) = ksu_root {
+        let trash = ksu_root.join("hot_install_trash");
+        if let Ok(rd) = fs::read_dir(&trash) {
+            for e in rd.flatten() {
+                let name = e.file_name().to_string_lossy().into_owned();
+                if LEGACY_MODULE_IDS
+                    .iter()
+                    .any(|id| name.starts_with(&format!("{}.", id)))
+                {
+                    let _ = fs::remove_dir_all(e.path());
+                }
+            }
+        }
+    }
+    let mut old_module_dir: Option<std::path::PathBuf> = None;
+    let mut old_cfg_dirs: Vec<std::path::PathBuf> = Vec::new();
+    if let Some(parent) = paths.root.parent() {
+        for old in LEGACY_MODULE_IDS {
+            let d = parent.join(old);
+            if d != paths.root && d.is_dir() {
+                old_module_dir = Some(d);
+            }
+        }
+    }
+    if let Some(ksu_root) = ksu_root {
+        for old in LEGACY_MODULE_IDS {
+            let d = ksu_root.join("module_configs").join(old);
+            if d.is_dir() {
+                old_cfg_dirs.push(d);
+            }
+        }
+    }
+    if old_module_dir.is_none() && old_cfg_dirs.is_empty() {
+        return;
+    }
+    for key in [
+        "options_mode",
+        "options_schema",
+        "mirror_mode",
+        "boot_check",
+        "lsp_hook",
+        "no_interactive",
+    ] {
+        if !options::config_get(&paths.ksud, key).trim().is_empty() {
+            continue;
+        }
+        for old in LEGACY_MODULE_IDS {
+            let v = options::config_get_for(&paths.ksud, old, key);
+            let v = v.trim();
+            if !v.is_empty() {
+                options::config_set(&paths.ksud, key, v);
+                break;
+            }
+        }
+    }
+    if let Some(d) = old_module_dir {
+        let _ = fs::remove_dir_all(&d);
+    }
+    for d in old_cfg_dirs {
+        let _ = fs::remove_dir_all(&d);
+    }
+}
+
+/// 对应 hotinstall.sh：热安装回执，恢复本地缓存与偏好，并按独立 LSPosed Hook 开关同步小模块 APK。
 pub fn cmd_hotinstall(ctx: &mut Ctx) -> i32 {
     let paths = ctx.paths.clone();
-    // 从 KernelSU module config 回读选项（等价于原实现调用 options.sh get 并校验 OPT=0|1|2）
-    let opt_line = options::get_output_line(&paths.opt_file, &paths.ksud);
-    let opt_mode = options::parse_opt_line(&opt_line).unwrap_or_default();
-    if options::parse_opt_line(&opt_line).is_some() {
-        let _ = fs::write(
-            paths.root.join("options.conf"),
-            format!("mode={}\n", opt_mode).as_bytes(),
-        );
-    }
+    cleanup_legacy_install(&paths);
+    // 是否为旧三段式（无 schema=2 标记）；旧版开启自动更新时曾自动安装 hook APK，
+    // 迁移时把独立 LSPosed Hook 开关沿用为开启，避免升级后 Hook 意外失效。
+    let file_exists = paths.opt_file.is_file();
+    let file_new = options::file_has_schema(&paths.opt_file);
+    let cfg_new = options::config_get(&paths.ksud, "options_schema").trim() == "2";
+    let was_new = if file_exists { file_new } else { cfg_new };
+    let opt = options::load(&paths.opt_file, &paths.ksud);
+    let opt_mode = opt.mode;
+    let _ = options::save_mode(&paths.opt_file, opt_mode);
+    options::config_set(&paths.ksud, "options_mode", &opt_mode.to_string());
+    options::config_set(&paths.ksud, "options_schema", "2");
+
     let ms = mirrors::load(&paths.conf_file, &paths.mode_file, &paths.ksud);
     if !ms.mode.is_empty() {
         let _ = fs::write(
@@ -111,14 +288,35 @@ pub fn cmd_hotinstall(ctx: &mut Ctx) -> i32 {
     {
         let _ = fs::write(&paths.boot_check_file, format!("{}\n", b).as_bytes());
     }
+    // 回读无交互安装开关（模块目录文件被热安装重置，从 module config 恢复）
+    if let Some(v) = options::parse_switch(&options::config_get(&paths.ksud, "no_interactive")) {
+        let _ = fs::write(&paths.no_interactive_file, format!("{}\n", v).as_bytes());
+    }
+    // 恢复支持开发累计计数（热安装替换模块目录后从 module config 回写 support.conf）
+    crate::support::restore_file(&paths);
+    // 回读/迁移独立 LSPosed Hook 开关
+    let lsp_src = options::parse_switch(read_text(&paths.lsp_hook_file).trim())
+        .or_else(|| options::parse_switch(&options::config_get(&paths.ksud, "lsp_hook")));
+    let lsp_val = match lsp_src {
+        Some(v) => v,
+        None => {
+            if !was_new && opt_mode != 0 {
+                1
+            } else {
+                0
+            }
+        }
+    };
+    let _ = fs::write(&paths.lsp_hook_file, format!("{}\n", lsp_val).as_bytes());
+    options::config_set(&paths.ksud, "lsp_hook", &lsp_val.to_string());
     if hook_ctl_available(ctx) {
-        if opt_mode != 0 {
-            run_hook_ctl(ctx, "install");
+        if lsp_val == 1 {
+            let _ = run_hook_ctl(ctx, "install");
         } else {
-            run_hook_ctl(ctx, "uninstall");
+            let _ = run_hook_ctl(ctx, "uninstall");
         }
     }
-    println!("[Module Updater] beta1001 已热安装，无需重启。");
+    println!("[Module Updater] beta1002 已热安装，无需重启。");
     0
 }
 
@@ -176,13 +374,23 @@ pub fn cmd_uninstall(ctx: &mut Ctx) -> i32 {
     // 清除 KernelSU module config 里的偏好：重装后回到默认「关闭」
     let ksud = Path::new("/data/adb/ksu/bin/ksud");
     if is_exec(ksud) {
-        for key in ["options_mode", "mirror_mode", "boot_check"] {
+        for key in [
+            "options_mode",
+            "options_schema",
+            "mirror_mode",
+            "boot_check",
+            "lsp_hook",
+            "no_interactive",
+            "support_count",
+            "support_pending",
+            "support_optout",
+        ] {
             let _ = Command::new(ksud)
                 .arg("module")
                 .arg("config")
                 .arg("delete")
                 .arg(key)
-                .env("KSU_MODULE", "module_updater")
+                .env("KSU_MODULE", crate::ctx::MODULE_ID)
                 .stdin(Stdio::null())
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())

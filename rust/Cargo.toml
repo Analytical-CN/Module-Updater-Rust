@@ -3,6 +3,7 @@ name = "module-updater"
 version = "0.1.0"
 edition = "2021"
 description = "Module Updater 的 Rust 实现（无外部依赖，兼容原 shell 脚本协议）"
+license = "GPL-3.0-only"
 
 [[bin]]
 name = "mu"

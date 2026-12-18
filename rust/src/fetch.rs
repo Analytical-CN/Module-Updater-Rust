@@ -300,6 +300,106 @@ pub fn download_to(
     pk
 }
 
+/// 仓库安装用：对 GitHub 下载地址并发 HEAD 探测当前镜像表中各候选，按耗时排序后
+/// 依次尝试完整下载；非 GitHub 地址仅直连。返回 (成功?, 使用的镜像名)。
+pub fn download_via_mirrors(
+    curl: &Path,
+    zfile: &Path,
+    efile: &Path,
+    url: &str,
+    entries: &[String],
+) -> (bool, String) {
+    let effective: Vec<String> = if crate::mirrors::is_github(url) {
+        if entries.is_empty() {
+            vec!["direct|{URL}|3".to_string()]
+        } else {
+            entries.to_vec()
+        }
+    } else {
+        vec!["direct|{URL}|3".to_string()]
+    };
+    let mut jobs: Vec<(String, String, i64)> = Vec::new();
+    for ent in &effective {
+        let (name, tpl, to) = parse_entry(ent);
+        if !name.is_empty() {
+            jobs.push((name, tpl, to));
+        }
+    }
+    if jobs.is_empty() {
+        return (false, String::new());
+    }
+    let (tx, rx) = mpsc::channel::<(i64, usize, String)>();
+    let mut handles = Vec::new();
+    for (idx, (name, tpl, to)) in jobs.iter().enumerate() {
+        let curl = curl.to_path_buf();
+        let u = expand(tpl, url);
+        let name = name.clone();
+        let tx = tx.clone();
+        let timeout = (*to).clamp(1, 8);
+        handles.push(crate::util::spawn_small(move || {
+            let out = Command::new(&curl)
+                .arg("-sS")
+                .arg("-L")
+                .arg("-I")
+                .arg("-m")
+                .arg(timeout.to_string())
+                .arg("-o")
+                .arg("/dev/null")
+                .arg("-w")
+                .arg("%{http_code} %{time_total}")
+                .arg(&u)
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null())
+                .output();
+            let text = match out {
+                Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).into_owned(),
+                _ => return,
+            };
+            let (code, tm) = parse_probe_out(&text);
+            if is_3digit(&code) && (code.starts_with('2') || code.starts_with('3')) {
+                let ms = to_ms(&tm).max(1);
+                let _ = tx.send((ms, idx, name));
+            }
+        }));
+    }
+    drop(tx);
+    let max_ms = jobs.iter().map(|(_, _, to)| *to).max().unwrap_or(3).max(1) * 1000 + 500;
+    let deadline = Instant::now() + Duration::from_millis(max_ms as u64);
+    let mut ranked: Vec<(i64, usize, String)> = Vec::new();
+    loop {
+        let now = Instant::now();
+        if now >= deadline {
+            break;
+        }
+        match rx.recv_timeout(deadline - now) {
+            Ok(v) => ranked.push(v),
+            Err(_) => break,
+        }
+    }
+    for h in handles {
+        let _ = h.join();
+    }
+    ranked.sort_by_key(|(ms, idx, _)| (*ms, *idx));
+    let mut order: Vec<(String, String)> = Vec::new();
+    for (_, idx, name) in ranked {
+        let (_, tpl, _) = &jobs[idx];
+        order.push((name, tpl.clone()));
+    }
+    // HEAD 失败的候选（含不支持 HEAD 的镜像/直连）按原顺序兜底
+    for (name, tpl, _) in &jobs {
+        if !order.iter().any(|(n, _)| n == name) {
+            order.push((name.clone(), tpl.clone()));
+        }
+    }
+    for (name, tpl) in order {
+        if download_to(curl, zfile, efile, url, Some(tpl)) {
+            return (true, name);
+        }
+    }
+    (false, String::new())
+}
+
 /// 对应 mu_download：下载模块 zip 并写 DL_OK / DL_FAIL。
 pub fn download(curl: &Path, tmp: &Path, id: &str, url: &str, tpl: Option<String>) {
     let zfile = tmp.join(format!("z.{}", id));

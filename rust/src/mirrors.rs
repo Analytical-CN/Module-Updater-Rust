@@ -5,39 +5,49 @@ use std::path::Path;
 use crate::options::config_get;
 use crate::util::{first_line, read_text, split_lines, strip_one_cr};
 
-pub const DEFAULT_MIRRORS: &str = "direct|{URL}|3 gh-proxy|https://gh-proxy.com/{URL}|3 ghfast|https://ghfast.top/{URL}|3 moeyy|https://github.moeyy.xyz/{URL}|3 gitmirror|https://hub.gitmirror.com/{URL}|3";
+pub const DEFAULT_MIRRORS: &str = "direct|{URL}|3 gh-proxy|https://gh-proxy.com/{URL}|3 fastgit|https://fastgit.cc/{URL}|3 xsadwsd|https://xsadwsd.kdns.fr/{URL}|3 imciel|https://ghproxy.imciel.com/{URL}|3 ednovas|https://github.ednovas.xyz/{URL}|3";
 
 pub const DEFAULT_CONF: &str = "# Module Updater 镜像表  ——  格式：名称|URL模板|超时秒
 # {URL} 会被替换成模块 updateJson / zipUrl 的原始地址。
 # 只有 GitHub / GitHubusercontent 地址才会走下面的代理镜像；其他地址固定直连。
 # 用户可在 WebUI 里切换模式（auto / direct / 单个镜像），结果写到 mirror.mode。
+# 默认代理于 2026-12 实测可用（gh-proxy / fastgit / xsadwsd / imciel / ednovas）；
+# 可在 WebUI 自定义或恢复默认。
 direct|{URL}|3
 gh-proxy|https://gh-proxy.com/{URL}|3
-ghfast|https://ghfast.top/{URL}|3
-moeyy|https://github.moeyy.xyz/{URL}|3
-gitmirror|https://hub.gitmirror.com/{URL}|3
+fastgit|https://fastgit.cc/{URL}|3
+xsadwsd|https://xsadwsd.kdns.fr/{URL}|3
+imciel|https://ghproxy.imciel.com/{URL}|3
+ednovas|https://github.ednovas.xyz/{URL}|3
 ";
 
-/// 允许的镜像模式：auto 或 mirrors.conf 中出现的条目名（兼容默认 5 名）。
-fn conf_names(conf: &Path) -> Vec<String> {
-    let mut v = Vec::new();
-    if conf.is_file() {
-        for raw in split_lines(&read_text(conf)) {
+/// 镜像测试探针：固定到 gitignore 仓库提交的 raw 小文件（内容稳定，用于校验代理返回的是真实内容而非 200 错误页）。
+pub const PROBE_URL: &str = "https://raw.githubusercontent.com/github/gitignore/2dd7806f98e9d52e8568c52afe126c0721f38dcf/Global/macOS.gitignore";
+
+/// 校验探针响应内容前缀（防止返回 200 HTML 错误页的镜像被误判为可用）。
+const PROBE_PREFIX: &[u8] = b"# General\n.DS_Store\n";
+
+/// 读取 mirrors.conf 的全部条目；文件缺失或为空时回退内置默认表。
+pub fn all_entries(conf_file: &Path) -> Vec<String> {
+    let mut v: Vec<String> = Vec::new();
+    if conf_file.is_file() {
+        for raw in split_lines(&read_text(conf_file)) {
             let line = strip_one_cr(raw);
             if line.is_empty() || line.starts_with('#') {
                 continue;
             }
-            if let Some(m) = line.split('|').next() {
-                if !m.is_empty() {
-                    v.push(m.to_string());
-                }
+            let m = line.split('|').next().unwrap_or("");
+            if !m.is_empty() {
+                v.push(line.to_string());
             }
         }
     }
     if v.is_empty() {
         for line in DEFAULT_MIRRORS.split_whitespace() {
             if let Some(m) = line.split('|').next() {
-                v.push(m.to_string());
+                if !m.is_empty() {
+                    v.push(line.to_string());
+                }
             }
         }
     }
@@ -51,7 +61,7 @@ pub struct MirrorsState {
     pub entries: Vec<String>,
 }
 
-/// 对应 mu_mirrors_load。
+/// 对应 mu_mirrors_load。返回的 entries 为指定模式下参与探测的条目（auto 为全部）。
 pub fn load(conf_file: &Path, mode_file: &Path, ksud: &Path) -> MirrorsState {
     let mut mode = String::new();
     if mode_file.is_file() {
@@ -60,36 +70,22 @@ pub fn load(conf_file: &Path, mode_file: &Path, ksud: &Path) -> MirrorsState {
     if mode.is_empty() {
         mode = config_get(ksud, "mirror_mode");
     }
-    let names = conf_names(conf_file);
+    let all = all_entries(conf_file);
+    let names: Vec<String> = all
+        .iter()
+        .filter_map(|l| l.split('|').next().map(|x| x.to_string()))
+        .filter(|x| !x.is_empty())
+        .collect();
     if mode != "auto" && !names.contains(&mode) {
         mode = "auto".to_string();
     }
-    let mut entries: Vec<String> = Vec::new();
-    if conf_file.is_file() {
-        let content = read_text(conf_file);
-        for raw in split_lines(&content) {
-            let line = strip_one_cr(raw);
-            if line.is_empty() || line.starts_with('#') {
-                continue;
-            }
-            let m = line.split('|').next().unwrap_or("");
-            if m.is_empty() {
-                continue;
-            }
-            if mode != "auto" && m != mode {
-                continue;
-            }
-            entries.push(line.to_string());
-        }
+    let entries: Vec<String> = if mode == "auto" {
+        all
     } else {
-        for line in DEFAULT_MIRRORS.split_whitespace() {
-            let m = line.split('|').next().unwrap_or("");
-            if mode != "auto" && m != mode {
-                continue;
-            }
-            entries.push(line.to_string());
-        }
-    }
+        all.into_iter()
+            .filter(|l| l.split('|').next() == Some(mode.as_str()))
+            .collect()
+    };
     MirrorsState {
         loaded: true,
         mode,
@@ -220,31 +216,27 @@ pub fn reset_conf(conf_file: &Path) -> Result<(), String> {
     std::fs::rename(&tmp, conf_file).map_err(|_| "写入失败".to_string())
 }
 
-/// 并发测速：每镜像对一个固定小文件发请求，返回 TSV 行（不打印）。
+/// 并发测速：每镜像请求固定提交的探针并校验响应内容（排除 200 错误页），输出 TSV 行。
 pub fn test_entries(curl: &Path, entries: &[String]) -> Vec<String> {
-    const PROBE: &str =
-        "https://raw.githubusercontent.com/github/gitignore/main/Global/macOS.gitignore";
     let mut handles = Vec::new();
     for ent in entries {
         let (name, tpl, timeout) = parse_entry(ent);
         if name.is_empty() {
             continue;
         }
-        let u = expand(&tpl, PROBE);
+        let u = expand(&tpl, PROBE_URL);
         let curl = curl.to_path_buf();
         handles.push((
             name,
-            std::thread::spawn(move || {
+            crate::util::spawn_small(move || {
                 let t0 = std::time::Instant::now();
                 let out = std::process::Command::new(&curl)
                     .arg("-sS")
                     .arg("-L")
                     .arg("-m")
                     .arg(timeout.clamp(1, 10).to_string())
-                    .arg("-o")
-                    .arg("/dev/null")
                     .arg("-w")
-                    .arg("%{http_code} %{time_total}")
+                    .arg("\n__MU_META__%{http_code} %{time_total}")
                     .arg(&u)
                     .stdin(std::process::Stdio::null())
                     .stderr(std::process::Stdio::null())
@@ -252,12 +244,31 @@ pub fn test_entries(curl: &Path, entries: &[String]) -> Vec<String> {
                 let dt = t0.elapsed().as_millis() as i64;
                 match out {
                     Ok(o) if o.status.success() => {
-                        let s = String::from_utf8_lossy(&o.stdout).into_owned();
-                        let mut it = s.split_whitespace();
+                        let raw = o.stdout;
+                        let marker = b"__MU_META__";
+                        let pos = raw.windows(marker.len()).rposition(|w| w == marker);
+                        let (body, meta) = match pos {
+                            Some(i) => (
+                                &raw[..i],
+                                String::from_utf8_lossy(&raw[i + marker.len()..]).into_owned(),
+                            ),
+                            None => (&raw[..0], String::new()),
+                        };
+                        let mut it = meta.split_whitespace();
                         let code = it.next().unwrap_or("000").to_string();
                         let tm = it.next().unwrap_or("");
                         let ms = crate::util::to_ms(tm).min(dt.max(1));
-                        let ok = code.starts_with('2') || code.starts_with('3');
+                        let http_ok = code.starts_with('2') || code.starts_with('3');
+                        if pos.is_none() {
+                            return (false, 0, "badbody".to_string());
+                        }
+                        let content_ok = body.len() >= 16
+                            && body.len() <= 4096
+                            && body.starts_with(PROBE_PREFIX);
+                        if http_ok && !content_ok {
+                            return (false, ms, "badbody".to_string());
+                        }
+                        let ok = http_ok && content_ok;
                         (ok, ms, code)
                     }
                     _ => (false, 0, "000".to_string()),

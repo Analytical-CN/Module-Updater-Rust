@@ -348,8 +348,16 @@ pub fn cmd_repo_list(paths: &Paths) -> i32 {
         let summary = clean_line(m.get("summary").map(|x| x.as_str()).unwrap_or(""));
         let summary: String = summary.chars().take(200).collect();
         let inst = parse_prop(&paths.modules_dir.join(id).join("module.prop"));
+        let staged = parse_prop(&paths.modules_update_dir.join(id).join("module.prop"));
+        // 只有真实完整的 modules_update/<id>/module.prop 才算待重启；孤立 update 标记不显示
+        let (stg_v, stg_c) =
+            if staged.id == id && (!staged.version.is_empty() || !staged.version_code.is_empty()) {
+                (staged.version.clone(), staged.version_code.clone())
+            } else {
+                (String::new(), String::new())
+            };
         out.push_str(&format!(
-            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
             id,
             name,
             version,
@@ -359,7 +367,9 @@ pub fn cmd_repo_list(paths: &Paths) -> i32 {
             if meta { "1" } else { "0" },
             summary,
             inst.version,
-            inst.version_code
+            inst.version_code,
+            stg_v,
+            stg_c
         ));
     }
     use std::io::Write;
@@ -450,13 +460,12 @@ fn curl_capture(curl: &Path, url: &str) -> Result<String, String> {
 }
 
 /// 后台任务：解析官方 zip → 镜像下载 → 安装。
-pub fn cmd_repo_install(paths: &Paths, id: &str) -> i32 {
+pub fn cmd_repo_install(paths: &Paths, id: &str, ctx: &mut crate::ctx::Ctx) -> i32 {
     if !crate::scan_zips::safe_id(id) {
         eprintln!("非法模块 id");
         return 1;
     }
     let _ = fs::create_dir_all(&paths.tmp_dir);
-    println!("ZIPSTATE");
     let total = 1usize;
     let mut ok = 0usize;
     let fail;
@@ -464,33 +473,46 @@ pub fn cmd_repo_install(paths: &Paths, id: &str) -> i32 {
     let _ = INDEX_URL;
     match resolve_zip(paths, id) {
         Err(e) => {
-            println!("LOG\t{}", e);
-            println!("ZIPINSTALL\t0\t{}\tFAIL", id);
+            ctx.out(&format!("LOG\t{}", e));
+            ctx.out(&format!("ZIPINSTALL\t0\t{}\tFAIL", id));
             fail = 1usize;
         }
         Ok(zipurl) => {
-            println!("LOG\t下载地址：{}", zipurl);
+            ctx.out(&format!("LOG\t下载地址：{}", zipurl));
             let zfile = paths.tmp_dir.join(format!("z.repo.{}", id));
             let errfile = paths.tmp_dir.join(format!("e.repo.{}", id));
-            let dl = crate::fetch::download_to(&paths.curl, &zfile, &errfile, &zipurl, None);
+            let mir = crate::mirrors::load(&paths.conf_file, &paths.mode_file, &paths.ksud);
+            let (dl, used) = crate::fetch::download_via_mirrors(
+                &paths.curl,
+                &zfile,
+                &errfile,
+                &zipurl,
+                &mir.entries,
+            );
             if !dl {
-                println!("LOG\t下载失败");
-                println!("ZIPINSTALL\t0\t{}\tFAIL", id);
+                ctx.out("LOG\t下载失败（直连与所有镜像均未成功）");
+                ctx.out(&format!("ZIPINSTALL\t0\t{}\tFAIL", id));
                 fail = 1usize;
             } else {
-                let r = install::install_archive(&paths.ksud, &paths.tmp_dir, "repo", &zfile, 20);
-                for l in &r.lines {
-                    println!("LOG\t{}", l);
+                if !used.is_empty() {
+                    ctx.out(&format!("LOG\t下载镜像：{}", used));
                 }
+                let _ = crate::scan::repair_stale_staged(paths, id);
+                let r = install::install_archive(paths, "repo", &zfile, false, |l| {
+                    ctx.out(&format!("LOG\t{}", l))
+                });
                 if r.ok {
                     ok = 1;
-                    println!("ZIPINSTALL\t0\t{}\tOK", id);
+                    if id != crate::ctx::MODULE_ID {
+                        crate::support::add(paths, 1);
+                    }
+                    ctx.out(&format!("ZIPINSTALL\t0\t{}\tOK", id));
                     let _ = fs::remove_file(&paths.result_file);
                     let _ = fs::remove_file(&paths.changelog_file);
                     fail = 0;
                 } else {
                     fail = 1;
-                    println!("ZIPINSTALL\t0\t{}\tFAIL", id);
+                    ctx.out(&format!("ZIPINSTALL\t0\t{}\tFAIL", id));
                 }
             }
         }
@@ -506,7 +528,7 @@ pub fn cmd_repo_install(paths: &Paths, id: &str) -> i32 {
     }
     let _ = fs::remove_dir_all(&paths.tmp_dir);
     let _ = curl_capture; // 预留：其他元数据抓取
-    println!("ZIPDONE\t{}\t{}", ok, fail);
+    ctx.out(&format!("ZIPDONE\t{}\t{}", ok, fail));
     0
 }
 

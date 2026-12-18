@@ -1,7 +1,7 @@
 # 待办与实现方案（1–7）
 
 > 基于 2026-12-18/19 讨论整理。状态：`已定`=结论明确待实现；`已定（无需改动）`=讨论后放弃改动；`待定`=尚未拍板。
-> 当前基线：`module_updater` / Module Updater、Rust `scripts/mu`（Android arm64）、WebUI 静态页、LSPosed 小模块直调 `scripts/mu hook`；无常驻。
+> 当前基线：`adaptive_module_hub` / Module Updater、Rust `scripts/mu`（Android arm64）、WebUI 静态页、LSPosed 小模块直调 `scripts/mu hook`；无常驻。
 
 | # | 项目 | 状态 | 优先级 |
 |---|---|---|---|

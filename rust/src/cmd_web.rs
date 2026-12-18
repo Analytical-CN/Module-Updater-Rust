@@ -4,7 +4,7 @@ use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use crate::ctx::{env_or, Ctx};
+use crate::ctx::{env_or, Ctx, Paths};
 use crate::hookctl;
 use crate::mirrors;
 use crate::options;
@@ -58,11 +58,46 @@ fn write_stdout(buf: &str) {
 }
 
 /// 对应 poll.sh [token] [zips_offset]：输出一次快照；ZIPS 段只发 offset 之后的新增行。
+/// 输出任务日志的有界视图：保留全部控制行（ZIPINSTALL/DONE/INSTALL/DL/MOD/SCAN 等），
+/// 安装日志只保留最后 `tail_bytes` 字节，避免大日志（如 ancli 容器安装）超出 ksu.exec 传输上限。
+fn emit_out_bounded(out: &mut String, path: &std::path::Path, tail_bytes: usize) {
+    let content = read_text(path);
+    let mut nonlog: Vec<String> = Vec::new();
+    let mut logs: Vec<&str> = Vec::new();
+    for l in split_lines(&content) {
+        if l.starts_with("LOG\t") || l.starts_with("ERROR\t") {
+            logs.push(l);
+        } else {
+            nonlog.push(l.to_string());
+        }
+    }
+    for l in &nonlog {
+        out.push_str(l);
+        out.push('\n');
+    }
+    let mut chosen: Vec<&str> = Vec::new();
+    let mut bytes = 0usize;
+    for l in logs.iter().rev() {
+        let add = l.len() + 1;
+        if bytes + add > tail_bytes && !chosen.is_empty() {
+            break;
+        }
+        bytes += add;
+        chosen.push(l);
+    }
+    for l in chosen.iter().rev() {
+        out.push_str(l);
+        out.push('\n');
+    }
+}
+
 pub fn cmd_poll(args: &[String]) -> i32 {
     let jp = job_paths();
     let state = env_path("MU_STATE", "/data/local/tmp/module-updater.state");
     let want = args.first().cloned().unwrap_or_default();
-    let zoff: usize = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(0);
+    // 只有显式传 offset（第二个参数）才输出 ZIPS 段：避免仓库安装/普通任务轮询
+    // 反复回传整份扫描清单（可达数十 KB，可能触发 ksu.exec 输出截断）。
+    let zoff_opt: Option<usize> = args.get(1).and_then(|s| s.parse().ok());
     let mut out = String::new();
 
     if state.is_file() {
@@ -72,12 +107,14 @@ pub fn cmd_poll(args: &[String]) -> i32 {
     if jp.stream.is_file() {
         emit_file_lines(&mut out, &jp.stream);
     }
-    if jp.zips.is_file() {
-        out.push_str("ZIPS\n");
-        let content = read_text(&jp.zips);
-        for l in split_lines(&content).into_iter().skip(zoff) {
-            out.push_str(l);
-            out.push('\n');
+    if let Some(zoff) = zoff_opt {
+        if jp.zips.is_file() {
+            out.push_str("ZIPS\n");
+            let content = read_text(&jp.zips);
+            for l in split_lines(&content).into_iter().skip(zoff) {
+                out.push_str(l);
+                out.push('\n');
+            }
         }
     }
     if jp.zipstate.is_file() {
@@ -97,12 +134,17 @@ pub fn cmd_poll(args: &[String]) -> i32 {
                 out.push_str(&format!("JOB done {}\n", rc_val));
                 out.push_str("OUT\n");
                 if jp.out.is_file() {
-                    emit_file_lines(&mut out, &jp.out);
+                    emit_out_bounded(&mut out, &jp.out, 16 * 1024);
                 }
                 write_stdout(&out);
                 return 0;
             } else if jp.active.is_file() {
                 out.push_str("JOB running\n");
+                // 运行中回传已产生的任务输出（边安装边读取日志；超时/交互提示可实时显示）
+                out.push_str("OUT\n");
+                if jp.out.is_file() {
+                    emit_out_bounded(&mut out, &jp.out, 16 * 1024);
+                }
                 write_stdout(&out);
                 return 0;
             }
@@ -113,11 +155,121 @@ pub fn cmd_poll(args: &[String]) -> i32 {
     0
 }
 
+/// 当前真实有效的待重启模块 id 集合（以 modules_update/<id>/module.prop 为准）。
+fn live_staged_ids(paths: &Paths) -> std::collections::HashSet<String> {
+    let mut s = std::collections::HashSet::new();
+    if let Ok(rd) = fs::read_dir(&paths.modules_update_dir) {
+        for e in rd.flatten() {
+            let id = e.file_name().to_string_lossy().into_owned();
+            if !id.is_empty() && crate::scan::is_staged(paths, &id) {
+                s.insert(id);
+            }
+        }
+    }
+    s
+}
+
+/// 清理已失效的“待重启”缓存（用户手动删掉 modules_update 内容后）：
+/// - done 状态文件里的 stg= 改为实时值
+/// - result 缓存里失效的 staged 行改为 latest，并用当前安装的 module.prop 版本刷新本地版本列
+fn reconcile_staged_cache(
+    paths: &Paths,
+    live: &std::collections::HashSet<String>,
+) -> (String, Option<String>) {
+    let live_n = live.len() as i64;
+    let state_out = if paths.state_file.is_file() {
+        let content = read_text(&paths.state_file);
+        if content.contains("phase=done") {
+            let mut changed = false;
+            let mut new_content = String::new();
+            for l in split_lines(&content) {
+                if let Some(v) = l.strip_prefix("stg=") {
+                    if let Ok(old) = v.trim().parse::<i64>() {
+                        if old != live_n {
+                            new_content.push_str(&format!("stg={}\n", live_n));
+                            changed = true;
+                            continue;
+                        }
+                    }
+                }
+                new_content.push_str(l);
+                new_content.push('\n');
+            }
+            if changed {
+                let _ = fs::write(&paths.state_file, new_content.as_bytes());
+            }
+            new_content
+        } else {
+            let mut raw = String::new();
+            for l in split_lines(&content) {
+                raw.push_str(l);
+                raw.push('\n');
+            }
+            raw
+        }
+    } else {
+        format!(
+            "phase=done\ndone=0\ntotal=0\nupd=0\nerr=0\ninst=0\nfail=0\nstg={}\nts=0\n",
+            if paths.modules_update_dir.is_dir() {
+                live_n
+            } else {
+                0
+            }
+        )
+    };
+
+    let result_out = if paths.result_file.is_file() {
+        let content = read_text(&paths.result_file);
+        let mut changed = false;
+        let mut new_content = String::new();
+        for l in split_lines(&content) {
+            let mut f: Vec<String> = l.split('\t').map(|x| x.to_string()).collect();
+            if f.len() >= 8 && f[7] == "staged" {
+                let id = f[0].clone();
+                // 已安装版本以 modules/<id>/module.prop 为准
+                let inst =
+                    crate::manifest::parse_prop(&paths.modules_dir.join(&id).join("module.prop"));
+                if !inst.version.is_empty() && (f[2] != inst.version || f[3] != inst.version_code) {
+                    f[2] = inst.version.clone();
+                    f[3] = inst.version_code.clone();
+                    changed = true;
+                }
+                if !live.contains(&id) {
+                    // 暂存内容已手动删除：降为 latest
+                    f[7] = "latest".to_string();
+                    changed = true;
+                } else if let Some(sp) = crate::scan::staged_prop(paths, &id) {
+                    // 待重启版本以暂存清单为准，不能沿用远端清单里的旧版本
+                    if !sp.version.is_empty() && (f[4] != sp.version || f[5] != sp.version_code) {
+                        f[4] = sp.version.clone();
+                        f[5] = sp.version_code.clone();
+                        changed = true;
+                    }
+                }
+            }
+            new_content.push_str(&f.join("\t"));
+            new_content.push('\n');
+        }
+        if changed {
+            let tmp = format!("{}.{}", paths.result_file.display(), std::process::id());
+            if fs::write(&tmp, new_content.as_bytes()).is_ok() {
+                let _ = fs::rename(&tmp, &paths.result_file);
+            }
+        }
+        Some(new_content)
+    } else {
+        None
+    };
+    (state_out, result_out)
+}
+
 /// 对应 status.sh。
 pub fn cmd_status(ctx: &mut Ctx) -> i32 {
     let paths = ctx.paths.clone();
     ctx.mirrors = mirrors::load(&paths.conf_file, &paths.mode_file, &paths.ksud);
     ctx.options = options::load(&paths.opt_file, &paths.ksud);
+    let live = live_staged_ids(&paths);
+    let (state_text, result_text) = reconcile_staged_cache(&paths, &live);
     let mut out = String::new();
     out.push_str(&format!("MODE={}\n", ctx.mirrors.mode));
     out.push_str(&format!("OPT={}\n", ctx.options.mode));
@@ -125,19 +277,24 @@ pub fn cmd_status(ctx: &mut Ctx) -> i32 {
         "BOOTCHECK={}\n",
         crate::cmd_hook::boot_check_value(&paths)
     ));
-    if paths.state_file.is_file() {
-        emit_file_out(&mut out, &paths.state_file);
-    } else {
-        out.push_str("phase=done\ndone=0\ntotal=0\nupd=0\nerr=0\ninst=0\nfail=0\nstg=0\nts=0\n");
-    }
+    out.push_str(&format!(
+        "LSPHOOK={}\n",
+        crate::cmd_hook::lsp_hook_value(&paths)
+    ));
+    out.push_str(&format!(
+        "NOINTERACTIVE={}\n",
+        crate::cmd_hook::no_interactive_value(&paths)
+    ));
+    out.push_str(&crate::support::status_lines(&paths));
+    out.push_str(&state_text);
     out.push_str("MIRRORS\n");
-    for ent in &ctx.mirrors.entries {
+    for ent in &mirrors::all_entries(&paths.conf_file) {
         let (n, t, to) = mirrors::parse_entry(ent);
         out.push_str(&format!("{}\t{}\t{}\n", n, t, to));
     }
     out.push_str("MODS\n");
-    if paths.result_file.is_file() {
-        emit_file_out(&mut out, &paths.result_file);
+    if let Some(rt) = result_text {
+        out.push_str(&rt);
     }
     if paths.changelog_file.is_file() {
         out.push_str("CHANGELOG\n");
@@ -149,7 +306,8 @@ pub fn cmd_status(ctx: &mut Ctx) -> i32 {
 
 /// 对应 spawn.sh：后台拉起任务并立即返回。
 /// 用法：`spawn check|update <token>` / `spawn scan-zips <tiers> <token>` /
-/// `spawn install-zips <csv> <token>` / `spawn repo-install <id> <token>`。
+/// `spawn install-zips <csv> <token>` / `spawn repo-install <id> <token>` /
+/// `spawn mirrors-test <token>` / `spawn move-zips <csv> <token>` / `spawn delete-zips <csv> <token>`。
 pub fn cmd_spawn(args: &[String]) -> i32 {
     let jp = job_paths();
     let kind = args.first().map(String::as_str).unwrap_or("");
@@ -159,17 +317,30 @@ pub fn cmd_spawn(args: &[String]) -> i32 {
         "scan-zips",
         "install-zips",
         "repo-install",
+        "mirrors-test",
+        "move-zips",
+        "delete-zips",
     ];
     if !KINDS.contains(&kind) {
-        eprintln!("用法: spawn check|update|scan-zips|install-zips|repo-install ... <token>");
+        eprintln!(
+            "用法: spawn check|update|scan-zips|install-zips|repo-install|mirrors-test|move-zips|delete-zips ... <token>"
+        );
         return 2;
     }
-    let need = if kind == "check" || kind == "update" {
+    let need = if kind == "check" || kind == "mirrors-test" {
         1
     } else {
         2
     };
-    if args.len() != need + 1 {
+    // update 额外支持可选模式参数：spawn update silent|manual <token>（无参数兼容默认 silent）
+    let len_ok = if kind == "update" {
+        (args.len() == 2 || args.len() == 3)
+            && (args.len() < 3
+                || matches!(args.get(1).map(String::as_str), Some("silent" | "manual")))
+    } else {
+        args.len() == need + 1
+    };
+    if !len_ok {
         eprintln!("参数数量错误");
         return 2;
     }
@@ -177,7 +348,13 @@ pub fn cmd_spawn(args: &[String]) -> i32 {
     if token.is_empty() || !token.bytes().all(|b| b.is_ascii_digit()) {
         token = "0".to_string();
     }
-    let param = if need == 2 {
+    let param = if kind == "update" {
+        if args.len() == 3 {
+            args.get(1).cloned()
+        } else {
+            Some("silent".to_string())
+        }
+    } else if need == 2 {
         args.get(1).cloned()
     } else {
         None
@@ -191,6 +368,11 @@ pub fn cmd_spawn(args: &[String]) -> i32 {
     let _ = fs::write(&jp.token, token.as_bytes());
     // 新任务若涉及扫描/安装，清掉旧进度状态避免误显
     let _ = fs::remove_file(&jp.inststate);
+    if kind == "scan-zips" {
+        // 先清空旧 manifest/进度，避免子进程尚未启动时首轮 poll 读到上一次扫描结果与旧 offset 错位
+        let _ = fs::write(&jp.zips, b"");
+        let _ = fs::remove_file(&jp.zipstate);
+    }
 
     let exe = match std::env::current_exe() {
         Ok(e) => e,
@@ -223,10 +405,16 @@ pub fn cmd_job(args: &[String]) -> i32 {
     }
     let rc = match kind {
         "check" => crate::cmd_scan::cmd_check(&mut ctx),
-        "update" => crate::cmd_scan::cmd_update(&mut ctx),
+        "update" => {
+            let silent = param != "manual";
+            crate::cmd_scan::cmd_update(&mut ctx, silent)
+        }
         "scan-zips" => crate::scan_zips::cmd_scan_zips(&paths, &param),
-        "install-zips" => crate::scan_zips::cmd_install_zips(&paths, &param),
-        "repo-install" => crate::repo::cmd_repo_install(&paths, &param),
+        "install-zips" => crate::scan_zips::cmd_install_zips(&paths, &param, &mut ctx),
+        "repo-install" => crate::repo::cmd_repo_install(&paths, &param, &mut ctx),
+        "move-zips" => crate::scan_zips::cmd_move_zips(&paths, &param, &mut ctx),
+        "delete-zips" => crate::scan_zips::cmd_delete_zips(&paths, &param, &mut ctx),
+        "mirrors-test" => run_mirrors_test(&mut ctx),
         _ => 2,
     };
     ctx.finish_output();
@@ -235,25 +423,22 @@ pub fn cmd_job(args: &[String]) -> i32 {
     0
 }
 
-fn hook_ctl_available(ctx: &Ctx) -> bool {
-    let scripts = ctx.paths.root.join("scripts");
-    scripts.join("hook_ctl.sh").is_file() || scripts.join("mu").is_file()
-}
-
 /// 触发小模块安装/卸载：优先沿用原 hook_ctl.sh（兼容垫片），否则直接调用内置实现。
-pub fn run_hook_ctl(ctx: &Ctx, action: &str) {
+pub fn run_hook_ctl(ctx: &Ctx, action: &str) -> i32 {
     let scripts = ctx.paths.root.join("scripts");
     let sh = scripts.join("hook_ctl.sh");
     if sh.is_file() {
-        let _ = Command::new("sh")
+        Command::new("sh")
             .arg(&sh)
             .arg(action)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
-            .status();
+            .status()
+            .map(|s| s.code().unwrap_or(1))
+            .unwrap_or(1)
     } else {
-        let _ = hookctl::run(&ctx.paths, action);
+        hookctl::run(&ctx.paths, action)
     }
 }
 
@@ -271,29 +456,21 @@ pub fn cmd_options(ctx: &mut Ctx, args: &[String]) -> i32 {
             let mode = match options::parse_mode(&m) {
                 Some(v) => v,
                 None => {
-                    eprintln!("参数错误：mode 只能是 0（关闭）、1（弹窗询问）或 2（自动安装）");
+                    eprintln!("参数错误：mode 只能是 0（关闭）、1（仅检查）、2（弹窗询问）或 3（自动安装）");
                     return 1;
                 }
             };
-            ctx.options = options::load(&paths.opt_file, &paths.ksud);
-            let old = ctx.options.mode;
             if !options::save_mode(&paths.opt_file, mode) {
                 return 1;
             }
-            options::config_set(&paths.ksud, "options_mode", &m);
-            // 事件触发小模块随开关安装/卸载：关闭↔任一自动更新时切换
-            if old != mode && hook_ctl_available(ctx) {
-                if mode == 0 {
-                    run_hook_ctl(ctx, "uninstall");
-                } else if old == 0 {
-                    run_hook_ctl(ctx, "install");
-                }
-            }
+            let ms = mode.to_string();
+            options::config_set(&paths.ksud, "options_mode", &ms);
+            options::config_set(&paths.ksud, "options_schema", "2");
             ctx.out(&format!("OPT={}", m));
             0
         }
         _ => {
-            eprintln!("用法: options.sh get | set <0|1|2>");
+            eprintln!("用法: options.sh get | set <0|1|2|3>");
             1
         }
     }
@@ -335,6 +512,18 @@ fn b64_decode(s: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
+/// 并发测速当前模式下的镜像；输出行经 ctx（CLI 或后台任务输出文件）。
+fn run_mirrors_test(ctx: &mut Ctx) -> i32 {
+    let paths = ctx.paths.clone();
+    ctx.mirrors = mirrors::load(&paths.conf_file, &paths.mode_file, &paths.ksud);
+    let entries = ctx.mirrors.entries.clone();
+    let lines = mirrors::test_entries(&paths.curl, &entries);
+    for l in lines {
+        ctx.out(&l);
+    }
+    0
+}
+
 pub fn cmd_mirrors(ctx: &mut Ctx, args: &[String]) -> i32 {
     let paths = ctx.paths.clone();
     match args.first().map(String::as_str) {
@@ -371,14 +560,7 @@ pub fn cmd_mirrors(ctx: &mut Ctx, args: &[String]) -> i32 {
             options::config_set(&paths.ksud, "mirror_mode", &m);
             0
         }
-        Some("test") => {
-            ctx.mirrors = mirrors::load(&paths.conf_file, &paths.mode_file, &paths.ksud);
-            let lines = mirrors::test_entries(&paths.curl, &ctx.mirrors.entries);
-            for l in lines {
-                ctx.out(&l);
-            }
-            0
-        }
+        Some("test") => run_mirrors_test(ctx),
         Some("set-conf") => {
             let b = args.get(1).cloned().unwrap_or_default();
             let raw = match b64_decode(&b) {

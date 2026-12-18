@@ -89,6 +89,44 @@ impl Row {
     }
 }
 
+/// 读取有效的暂存清单：`modules_update/<id>/module.prop` 存在且 id 匹配。
+/// 仅残留 `modules/<id>/update` 标记或空目录不算待重启（用户手动删掉暂存内容后的脏状态）。
+pub fn staged_prop(paths: &Paths, id: &str) -> Option<crate::manifest::Prop> {
+    let p = paths.modules_update_dir.join(id).join("module.prop");
+    if !p.is_file() {
+        return None;
+    }
+    let pr = crate::manifest::parse_prop(&p);
+    if pr.id == id {
+        Some(pr)
+    } else {
+        None
+    }
+}
+
+/// 真实待重启判定：必须存在有效的 `modules_update/<id>/module.prop`（id 匹配）。
+pub fn is_staged(paths: &Paths, id: &str) -> bool {
+    staged_prop(paths, id).is_some()
+}
+
+/// 安装前修复脏的待重启状态：若没有有效暂存清单，清掉残留的 modules_update/<id> 壳目录与
+/// modules/<id>/update 标记，避免 UI 继续误报“待重启”或阻碍重新安装。
+pub fn repair_stale_staged(paths: &Paths, id: &str) -> bool {
+    if id.is_empty() || is_staged(paths, id) {
+        return false;
+    }
+    let mut repaired = false;
+    let upd = paths.modules_update_dir.join(id);
+    if upd.is_dir() && fs::remove_dir_all(&upd).is_ok() {
+        repaired = true;
+    }
+    let flag = paths.modules_dir.join(id).join("update");
+    if flag.is_file() && fs::remove_file(&flag).is_ok() {
+        repaired = true;
+    }
+    repaired
+}
+
 /// 对应 mu_parse_prop + mu_collect：收集声明了 updateJson 的模块，写 mods.tsv。
 pub fn collect(paths: &Paths) -> Vec<ModEntry> {
     let mut dirs: Vec<(String, std::path::PathBuf)> = Vec::new();
@@ -222,14 +260,21 @@ pub fn check_one(paths: &Paths, m: &ModEntry) {
     if rc > lc {
         status = if zipurl == "-" { "no_zip" } else { "update" };
     }
-    // KernelSU 已暂存新版本（重启生效）：不重复下载、不重复安装
-    if paths.modules_dir.join(&m.id).join("update").exists()
-        || Path::new("/data/adb/modules_update").join(&m.id).is_dir()
-    {
+    let mut out_rver = rver;
+    let mut out_rcode = rcode;
+    // KernelSU 已暂存新版本（重启生效）：不重复下载、不重复安装。
+    // 待重启显示的版本必须以暂存清单为准（上游 update.json 可能仍指向旧版本）。
+    if let Some(sp) = staged_prop(paths, &m.id) {
         status = "staged";
+        if !sp.version.is_empty() {
+            out_rver = sp.version;
+        }
+        if !sp.version_code.is_empty() {
+            out_rcode = sp.version_code;
+        }
     }
-    row.rver = rver;
-    row.rcode = rcode;
+    row.rver = out_rver;
+    row.rcode = out_rcode;
     row.mirror = mirror;
     row.status = status.to_string();
     row.zipurl = zipurl;

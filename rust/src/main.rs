@@ -20,10 +20,12 @@ mod lock;
 mod manifest;
 mod mirrors;
 mod options;
+mod reboot;
 mod repo;
 mod scan;
 mod scan_zips;
 mod state;
+mod support;
 mod util;
 mod zip;
 
@@ -66,10 +68,18 @@ fn run() -> i32 {
         "prop",
         "scan-zips",
         "zips-cancel",
+        "zips-readme",
         "install-zips",
+        "move-zips",
+        "delete-zips",
         "repo",
         "bootcheck",
         "bootcheck-run",
+        "lsp-hook",
+        "no-interactive",
+        "reboot-info",
+        "reboot",
+        "support",
     ];
 
     let (sub, args): (String, Vec<String>) = if KNOWN.contains(&stem.as_str()) {
@@ -88,7 +98,7 @@ fn run() -> i32 {
         }
         "update" => {
             let mut ctx = ctx::Ctx::new();
-            cmd_scan::cmd_update(&mut ctx)
+            cmd_scan::cmd_update(&mut ctx, true)
         }
         "status" => {
             let mut ctx = ctx::Ctx::new();
@@ -136,10 +146,28 @@ fn run() -> i32 {
             let paths = ctx::Paths::detect();
             scan_zips::cmd_zips_cancel(&paths)
         }
+        "zips-readme" => {
+            let paths = ctx::Paths::detect();
+            let idx = args.first().map(String::as_str).unwrap_or("");
+            scan_zips::cmd_zips_readme(&paths, idx)
+        }
         "install-zips" => {
             let paths = ctx::Paths::detect();
             let csv = args.first().map(String::as_str).unwrap_or("");
-            scan_zips::cmd_install_zips(&paths, csv)
+            let mut c = ctx::Ctx::new();
+            scan_zips::cmd_install_zips(&paths, csv, &mut c)
+        }
+        "move-zips" => {
+            let paths = ctx::Paths::detect();
+            let csv = args.first().map(String::as_str).unwrap_or("");
+            let mut c = ctx::Ctx::new();
+            scan_zips::cmd_move_zips(&paths, csv, &mut c)
+        }
+        "delete-zips" => {
+            let paths = ctx::Paths::detect();
+            let csv = args.first().map(String::as_str).unwrap_or("");
+            let mut c = ctx::Ctx::new();
+            scan_zips::cmd_delete_zips(&paths, csv, &mut c)
         }
         "repo" => {
             let paths = ctx::Paths::detect();
@@ -147,7 +175,12 @@ fn run() -> i32 {
                 "refresh" => repo::cmd_repo_refresh(&paths),
                 "list" => repo::cmd_repo_list(&paths),
                 "install" => {
-                    repo::cmd_repo_install(&paths, args.get(1).map(String::as_str).unwrap_or(""))
+                    let mut c = ctx::Ctx::new();
+                    repo::cmd_repo_install(
+                        &paths,
+                        args.get(1).map(String::as_str).unwrap_or(""),
+                        &mut c,
+                    )
                 }
                 "resolve" => {
                     match repo::resolve_zip(&paths, args.get(1).map(String::as_str).unwrap_or("")) {
@@ -171,9 +204,29 @@ fn run() -> i32 {
             let mut ctx = ctx::Ctx::new();
             cmd_hook::cmd_bootcheck(&mut ctx, &args)
         }
+        "lsp-hook" => {
+            let mut ctx = ctx::Ctx::new();
+            cmd_hook::cmd_lsp_hook(&mut ctx, &args)
+        }
+        "no-interactive" => {
+            let mut ctx = ctx::Ctx::new();
+            cmd_hook::cmd_no_interactive(&mut ctx, &args)
+        }
         "bootcheck-run" => {
             let mut ctx = ctx::Ctx::new();
             cmd_hook::cmd_bootcheck_run(&mut ctx)
+        }
+        "reboot-info" => {
+            let paths = ctx::Paths::detect();
+            reboot::cmd_reboot_info(&paths)
+        }
+        "reboot" => {
+            let paths = ctx::Paths::detect();
+            reboot::cmd_reboot(&paths, args.first().map(String::as_str).unwrap_or(""))
+        }
+        "support" => {
+            let paths = ctx::Paths::detect();
+            support::cmd_support(&paths, &args)
         }
         _ => usage(),
     }

@@ -26,15 +26,21 @@ fn read_at(f: &mut File, off: u64, len: usize) -> Option<Vec<u8>> {
     Some(v)
 }
 
-/// 读取 zip 根目录 `module.prop` 的内容；不是模块包/损坏/不支持返回 None。
-pub fn read_module_prop(path: &Path) -> Option<String> {
-    let mut f = File::open(path).ok()?;
-    let len = f.metadata().ok()?.len();
+/// zip 中央目录里命中的根条目元数据。
+struct Entry {
+    method: u16,
+    csize: u64,
+    usize_: u64,
+    loff: u64,
+}
+
+/// 定位根目录下满足 matcher 的单个条目；仅解析文件尾 EOCD 与中央目录。
+fn find_root_entry<F: Fn(&[u8]) -> bool>(f: &mut File, len: u64, matcher: F) -> Option<Entry> {
     if len < 22 {
         return None;
     }
     let tail_len = std::cmp::min(len, 65536 + 22) as usize;
-    let tail = read_at(&mut f, len - tail_len as u64, tail_len)?;
+    let tail = read_at(f, len - tail_len as u64, tail_len)?;
     let mut eocd: Option<usize> = None;
     let mut i = tail.len().saturating_sub(22);
     loop {
@@ -69,7 +75,7 @@ pub fn read_module_prop(path: &Path) -> Option<String> {
     if cd_off.checked_add(cd_size as u64)? > len {
         return None;
     }
-    let cd = read_at(&mut f, cd_off, cd_size as usize)?;
+    let cd = read_at(f, cd_off, cd_size as usize)?;
     let mut p = 0usize;
     for _ in 0..total {
         if p + 46 > cd.len() || cd[p..p + 4] != CD_SIG {
@@ -88,41 +94,113 @@ pub fn read_module_prop(path: &Path) -> Option<String> {
             return None;
         }
         let name = &cd[p + 46..p + 46 + nlen];
-        if name != b"module.prop" {
+        if !matcher(name) {
             p = next;
             continue;
         }
-        if flags & 1 != 0 || !(method == 0 || method == 8) || usize_ > MAX_PROP as u64 {
+        if flags & 1 != 0 || !(method == 0 || method == 8) {
             return None;
         }
         if csize == 0xffff_ffff || usize_ == 0xffff_ffff || loff == 0xffff_ffff || csize > len {
             return None;
         }
-        if loff.checked_add(30)? > len {
-            return None;
-        }
-        let lh = read_at(&mut f, loff, 30)?;
-        if lh[..4] != LOCAL_SIG {
-            return None;
-        }
-        let lnlen = u16le(&lh, 26) as u64;
-        let lelen = u16le(&lh, 28) as u64;
-        let data_off = loff
-            .checked_add(30)?
-            .checked_add(lnlen)?
-            .checked_add(lelen)?;
-        if data_off.checked_add(csize)? > len {
-            return None;
-        }
-        let raw = read_at(&mut f, data_off, csize as usize)?;
-        let out = if method == 0 {
-            raw
-        } else {
-            inflate_raw(&raw, usize_ as usize)?
-        };
-        return Some(String::from_utf8_lossy(&out).into_owned());
+        return Some(Entry {
+            method,
+            csize,
+            usize_,
+            loff,
+        });
     }
     None
+}
+
+fn read_entry(f: &mut File, len: u64, e: &Entry, max: usize) -> Option<Vec<u8>> {
+    if e.usize_ > max as u64 {
+        return None;
+    }
+    if e.loff.checked_add(30)? > len {
+        return None;
+    }
+    let lh = read_at(f, e.loff, 30)?;
+    if lh[..4] != LOCAL_SIG {
+        return None;
+    }
+    let lnlen = u16le(&lh, 26) as u64;
+    let lelen = u16le(&lh, 28) as u64;
+    let data_off = e
+        .loff
+        .checked_add(30)?
+        .checked_add(lnlen)?
+        .checked_add(lelen)?;
+    if data_off.checked_add(e.csize)? > len {
+        return None;
+    }
+    let raw = read_at(f, data_off, e.csize as usize)?;
+    if e.method == 0 {
+        Some(raw)
+    } else {
+        inflate_raw(&raw, e.usize_ as usize)
+    }
+}
+
+fn read_root_file(path: &Path, name: &str, ignore_case: bool, max: usize) -> Option<Vec<u8>> {
+    let mut f = File::open(path).ok()?;
+    let len = f.metadata().ok()?.len();
+    let e = find_root_entry(&mut f, len, |n| {
+        if ignore_case {
+            n.eq_ignore_ascii_case(name.as_bytes())
+        } else {
+            n == name.as_bytes()
+        }
+    })?;
+    read_entry(&mut f, len, &e, max)
+}
+
+/// 读取 zip 根目录 `module.prop` 的内容；不是模块包/损坏/不支持返回 None。
+pub fn read_module_prop(path: &Path) -> Option<String> {
+    let raw = read_root_file(path, "module.prop", false, MAX_PROP)?;
+    Some(String::from_utf8_lossy(&raw).into_owned())
+}
+
+/// 扫描时快速判断根目录是否存在 `README.md`（不区分大小写，仅查中央目录，不解压）。
+pub fn has_readme(path: &Path) -> bool {
+    let mut f = match File::open(path) {
+        Ok(f) => f,
+        Err(_) => return false,
+    };
+    let len = match f.metadata() {
+        Ok(m) => m.len(),
+        Err(_) => return false,
+    };
+    find_root_entry(&mut f, len, |n| n.eq_ignore_ascii_case(b"readme.md"))
+        .map(|e| e.usize_ <= MAX_README as u64)
+        .unwrap_or(false)
+}
+
+/// README 最大读取体积：32 KiB（避免 WebView exec 输出过长被截断），超出不显示入口。
+pub const MAX_README: usize = 32 * 1024;
+
+/// 读取 zip 根目录 README.md（不区分大小写）；不存在或不支持返回 None。
+pub fn read_readme(path: &Path) -> Option<String> {
+    let raw = read_root_file(path, "README.md", true, MAX_README)?;
+    Some(String::from_utf8_lossy(&raw).into_owned())
+}
+
+const MAX_SCRIPT: usize = 64 * 1024;
+
+/// 检测模块安装脚本（根目录 install.sh / customize.sh）是否依赖物理音量键交互
+/// （getevent / KEY_VOLUMEUP / KEY_VOLUMEDOWN）。仅用于安装前提示与超时/无交互策略。
+pub fn has_interactive_installer(path: &Path) -> bool {
+    for name in ["install.sh", "customize.sh"] {
+        if let Some(raw) = read_root_file(path, name, true, MAX_SCRIPT) {
+            let s = String::from_utf8_lossy(&raw).to_ascii_lowercase();
+            if s.contains("getevent") || s.contains("key_volumeup") || s.contains("key_volumedown")
+            {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 struct Bits<'a> {

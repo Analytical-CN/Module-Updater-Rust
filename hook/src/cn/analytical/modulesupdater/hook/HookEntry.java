@@ -43,14 +43,14 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage;
  * 思路：不定位任何管理器内部类，只在管理器进程里观察网络请求。
  * 管理器检查模块更新时必然请求各模块 module.prop 的 updateJson，
  * 命中本地 updateJson 地址后即通过 root 直接调用主模块 scripts/mu（Rust 主程序），
- * 由主模块按 options.conf 的三段式选项决定跳过 / 检查弹窗 / 自动安装。
+ * 由主模块按 options.conf 的四段式选项（关闭 / 仅检查 / 弹窗询问 / 自动安装）决定对应动作。
  *
  * 备注：不常驻额外进程；LSPosed 卸载本 APK 后即完全失效。
  */
 public class HookEntry implements IXposedHookLoadPackage {
     private static final String TAG = "ModulesUpdaterHook";
     private static final String SELF_PKG = "cn.analytical.modulesupdater.hook";
-    private static final String SCRIPT = "/data/adb/modules/module_updater/scripts/mu";
+    private static final String SCRIPT = "/data/adb/modules/adaptive_module_hub/scripts/mu";
     private static final String CMD_PREFIX = "'" + SCRIPT + "' hook ";
     private static final long DEBOUNCE_MS = 12000L;
 

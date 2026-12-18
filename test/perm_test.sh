@@ -30,9 +30,10 @@ OUT=$(MU_ROOT="$T" MU_STATE="$T/tmp/state" MU_STREAM="$T/tmp/stream" \
 [ "$OUT" = "OPT=0" ] || { echo "FAIL options via shim: $OUT"; exit 1; }
 [ -x "$T/scripts/mu" ] || { echo FAIL shim chmod mu; exit 1; }
 
-# 3) 人为再置 0644，验证 action.sh 亦可自愈并输出人读结论（空模块目录）
+# 3) 人为再置 0644，验证 action.sh 亦可自愈并输出人读结论（空模块目录，仅检查模式）
 chmod 644 "$T/scripts/mu" "$T/action.sh"
 mkdir -p "$T/emptymods"
+printf 'version=2\nmode=1\n' > "$T/options.conf"
 OUT=$(MODULES_DIR="$T/emptymods" MU_ROOT="$T" MU_TMP_BASE="$T/tmp/mu" \
       MU_STATE="$T/tmp/state" MU_RESULT="$T/tmp/result" MU_STREAM="$T/tmp/stream" \
       MU_LOCK_DIR="$T/tmp/lock" MU_HUMAN=1 KSUD="$T/none" CURL="$T/none" \

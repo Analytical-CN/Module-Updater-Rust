@@ -12,7 +12,8 @@ while [ $# -gt 0 ]; do
   case "$1" in -o) out=$2; shift 2;; -w|-m) shift 2;; -sS|-L|-fLsS|-fsS) shift;;
     http*) url=$1; shift;; *) shift;; esac
 done
-printf '200 0.123456'
+printf '# General\n.DS_Store\n.localized\n__MACOSX/\n'
+printf '\n__MU_META__200 0.123456'
 exit 0
 EOF
 chmod +x "$T/curl"
@@ -24,6 +25,10 @@ my-proxy|https://example.org/proxy/{URL}|5
 grep -q 'my-proxy|https://example.org/proxy/{URL}|5' "$T/root/mirrors.conf"
 "$BIN" mirrors set my-proxy
 [ "$("$BIN" mirrors get)" = "my-proxy" ]
+# 非 auto 模式下 status 的 MIRRORS 段仍应输出全部条目（供设置页编辑/切换）
+ST=$("$BIN" status)
+printf '%s\n' "$ST" | grep -q '^my-proxy'
+printf '%s\n' "$ST" | grep -q '^direct'
 # 非法样例全部拒绝且不改文件
 BEFORE=$(cat "$T/root/mirrors.conf")
 for bad in 'bad line' 'x|ftp://a/{URL}|3' 'x|https://a/{URL}|0' 'x|https://a/{URL}|3
@@ -43,8 +48,31 @@ echo "$OUT" | grep -q '^my-proxy	OK	'
 echo "$OUT" | grep -q '^direct	OK	'
 # 恢复默认
 "$BIN" mirrors reset-conf
-grep -q '^gitmirror|https://hub.gitmirror.com/{URL}|3$' "$T/root/mirrors.conf"
+grep -q '^fastgit|https://fastgit.cc/{URL}|3$' "$T/root/mirrors.conf"
 [ "$("$BIN" mirrors get)" = "auto" ]
 OUT=$("$BIN" mirrors test)
 echo "$OUT" | grep -q '^gh-proxy	OK	'
+# 返回 200 但内容不是探针文件（错误页）必须判失败
+cat > "$T/curl_bad" <<'BADEOF'
+#!/bin/sh
+printf '<!doctype html><html>blocked</html>'
+printf '\n__MU_META__200 0.200000'
+exit 0
+BADEOF
+chmod +x "$T/curl_bad"
+OUT=$(CURL="$T/curl_bad" "$BIN" mirrors test)
+echo "$OUT" | grep -q '^gh-proxy	FAIL	0	badbody$' || { echo "FAIL badbody: $OUT"; exit 1; }
+# 后台任务路径（WebUI 设置页走 spawn mirrors-test + poll）
+export MU_JOB_OUT="$T/job.out" MU_JOB_RC="$T/job.rc" MU_JOB_ACTIVE="$T/job.active" MU_JOB_TOKEN="$T/job.token" \
+  MU_STREAM="$T/stream" MU_ZIPS="$T/zips" MU_ZIPSTATE="$T/zipstate" MU_INSTSTATE="$T/inststate"
+"$BIN" spawn mirrors-test 4242 >/dev/null
+JOB_OUT=""
+i=0
+while [ $i -lt 60 ]; do
+  sleep 0.05
+  JOB_OUT=$("$BIN" poll 4242)
+  case "$JOB_OUT" in *"JOB done"*) break ;; esac
+  i=$((i+1))
+done
+printf '%s\n' "$JOB_OUT" | grep -q '^gh-proxy	OK	' || { echo "FAIL spawn mirrors-test: $JOB_OUT"; exit 1; }
 echo "PASS mirrors conf test"

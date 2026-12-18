@@ -1,7 +1,7 @@
 
 (function(){
 'use strict';
-var BASE='/data/adb/modules/module_updater/scripts/';
+var BASE='/data/adb/modules/adaptive_module_hub/scripts/';
 var STATE='/data/local/tmp/module-updater.state';
 
 var $=function(s){ return document.querySelector(s); };

@@ -10,6 +10,9 @@ use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::PathBuf;
 
+/// KernelSU 模块 id（显示名仍为 Module Updater；id 选择保证排在常见普通模块前）。
+pub const MODULE_ID: &str = "adaptive_module_hub";
+
 use crate::desc::Desc;
 use crate::lock::Lock;
 use crate::mirrors::MirrorsState;
@@ -36,6 +39,7 @@ pub fn env_opt(key: &str) -> Option<String> {
 pub struct Paths {
     pub root: PathBuf,
     pub modules_dir: PathBuf,
+    pub modules_update_dir: PathBuf,
     pub ksud: PathBuf,
     pub curl: PathBuf,
     pub tmp_dir: PathBuf,
@@ -55,6 +59,9 @@ pub struct Paths {
     pub repo_zip: PathBuf,
     pub changelog_file: PathBuf,
     pub boot_check_file: PathBuf,
+    pub lsp_hook_file: PathBuf,
+    pub no_interactive_file: PathBuf,
+    pub support_file: PathBuf,
 }
 
 impl Paths {
@@ -62,8 +69,17 @@ impl Paths {
         let root = detect_root();
         let tmp_base = env_or("MU_TMP_BASE", "/data/local/tmp/mu");
         let pid = std::process::id();
+        let modules_dir = PathBuf::from(env_or("MODULES_DIR", "/data/adb/modules"));
+        let modules_update_dir = match env_opt("MODULES_UPDATE_DIR") {
+            Some(v) => PathBuf::from(v),
+            None => modules_dir
+                .parent()
+                .map(|p| p.join("modules_update"))
+                .unwrap_or_else(|| PathBuf::from("/data/adb/modules_update")),
+        };
         Paths {
-            modules_dir: PathBuf::from(env_or("MODULES_DIR", "/data/adb/modules")),
+            modules_dir,
+            modules_update_dir,
             ksud: PathBuf::from(env_or("KSUD", "/data/adb/ksu/bin/ksud")),
             curl: PathBuf::from(env_or("CURL", "/system/bin/curl")),
             conf_file: root.join("mirrors.conf"),
@@ -110,6 +126,9 @@ impl Paths {
                 "/data/local/tmp/module-updater.changelog",
             )),
             boot_check_file: root.join("boot_check"),
+            lsp_hook_file: root.join("lsp_hook"),
+            no_interactive_file: root.join("no_interactive"),
+            support_file: root.join("support.conf"),
             root,
         }
     }
@@ -134,7 +153,7 @@ pub fn detect_root() -> PathBuf {
             }
         }
     }
-    PathBuf::from("/data/adb/modules/module_updater")
+    PathBuf::from(format!("/data/adb/modules/{}", MODULE_ID))
 }
 
 /// 运行上下文（主线程持有；工作线程只拿 Paths 的克隆）。
@@ -179,6 +198,8 @@ impl Ctx {
                 let mut w = buf.borrow_mut();
                 let _ = w.write_all(line.as_bytes());
                 let _ = w.write_all(b"\n");
+                // 任务输出逐行落盘：轮询可在任务运行中读取实时安装日志
+                let _ = w.flush();
             }
             None => println!("{}", line),
         }
@@ -207,9 +228,13 @@ impl Ctx {
     }
 
     /// 结束前把文件输出刷盘（stdout 不需要）。
-    pub fn finish_output(&self) {
+    pub fn flush_output(&self) {
         if let Some(buf) = &self.out_file {
             let _ = buf.borrow_mut().flush();
         }
+    }
+
+    pub fn finish_output(&self) {
+        self.flush_output();
     }
 }

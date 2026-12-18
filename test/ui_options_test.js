@@ -1,4 +1,4 @@
-/* 三段式自动处理选项的 WebUI 行为回归测试（Node，无浏览器）。
+/* 四段式自动处理选项的 WebUI 行为回归测试（Node，无浏览器）。
  * 用法：node test/ui_options_test.js
  * 用最小 DOM 桩 + 模拟 ksu.exec 跑真实 webroot/index.html 内联脚本。
  */
@@ -27,15 +27,15 @@ function makeDoc() {
   const els = {};
   const ids = ['list', 'listInfo', 'num', 'heroTitle', 'heroSub', 'dot', 'check', 'update',
     'mode', 'save', 'logbox', 'log', 'toast', 'optSeg', 'optDesc', 'modal', 'mBody', 'mLater', 'mUpdate',
-    'doneBar'];
+    'doneBar','heroCard','listHead','scriptPanel','scriptTitle','scriptSub','scriptBadge','scriptDone','scriptEvents','scriptLog','scriptBack'];
   ids.forEach(function (id) { els[id] = makeEl(id); });
   els.modal.hidden = true;
   els.logbox.hidden = true;
   els.doneBar.hidden = true;
   els.optDesc.textContent = '';
-  // optSeg 内部的三个分段按钮
+  // optSeg 内部的四个分段按钮
   const seg = [];
-  ['0', '1', '2'].forEach(function (v) {
+  ['0', '1', '2', '3'].forEach(function (v) {
     const b = makeEl('seg' + v);
     b.attrs['data-v'] = v;
     seg.push(b);
@@ -118,23 +118,37 @@ test('默认关闭：打开页面只读状态，不触发 check/update', functio
   });
 });
 
-test('弹窗询问：打开页面自动 check，命中更新弹窗且不自动更新', function (cb) {
+test('仅检查：打开页面自动 check，不弹窗、不自动更新', function (cb) {
   runScenario({
     opt: 1,
+    checkOut: 'BEGIN\t1\t1\t0\t0\t1\n' + MOD_UPDATE + 'END\n'
+  }, function (calls, els, seg) {
+    assert(calls.some(function (c) { return c.indexOf("' spawn ") >= 0 && c.indexOf(' check ') >= 0; }), '应启动检查任务');
+    assert(!calls.some(function (c) { return c.indexOf("' spawn ") >= 0 && c.indexOf(' update ') >= 0; }), '仅检查不应自动更新');
+    assert(els.modal.hidden === true, '仅检查不应弹确认框');
+    assert(seg[1].attrs['aria-checked'] === 'true', '应选中「仅检查」');
+    assert(els.optDesc.textContent.indexOf('仅检查') === 0, '说明应显示仅检查');
+    cb();
+  });
+});
+
+test('弹窗询问：打开页面自动 check，命中更新弹窗且不自动更新', function (cb) {
+  runScenario({
+    opt: 2,
     checkOut: 'BEGIN\t1\t1\t0\t0\t1\n' + MOD_UPDATE + 'END\n'
   }, function (calls, els, seg) {
     assert(calls.some(function (c) { return c.indexOf("' spawn ") >= 0 && c.indexOf(' check ') >= 0; }), '应启动检查任务');
     assert(!calls.some(function (c) { return c.indexOf("' spawn ") >= 0 && c.indexOf(' update ') >= 0; }), '不应自动启动更新任务');
     assert(els.modal.hidden === false, '命中更新应弹出确认框');
     assert(els.mBody.textContent.indexOf('发现 1 个可更新模块') >= 0, '弹窗文案不对');
-    assert(seg[1].attrs['aria-checked'] === 'true', '应选中「弹窗询问」');
+    assert(seg[2].attrs['aria-checked'] === 'true', '应选中「弹窗询问」');
     cb();
   });
 });
 
 test('弹窗询问：无更新保持静默（不弹窗、不 toast）', function (cb) {
   runScenario({
-    opt: 1,
+    opt: 2,
     checkOut: 'BEGIN\t1\t0\t1\t0\t1\nEND\n'
   }, function (calls, els) {
     assert(calls.some(function (c) { return c.indexOf("' spawn ") >= 0 && c.indexOf(' check ') >= 0; }), '应启动检查任务');
@@ -146,20 +160,20 @@ test('弹窗询问：无更新保持静默（不弹窗、不 toast）', function
 
 test('自动安装：打开页面直接 update，不先 check', function (cb) {
   runScenario({
-    opt: 2,
+    opt: 3,
     updateOut: 'SCAN\t1\t1\t0\t0\n' + MOD_UPDATE + 'DONE\t1\t1\t1\t0\nBADGE\t0\nSTG\t0\n'
   }, function (calls, els, seg) {
-    assert(calls.some(function (c) { return c.indexOf("' spawn ") >= 0 && c.indexOf(' update ') >= 0; }), '应启动更新任务');
+    assert(calls.some(function (c) { return c.indexOf("' spawn ") >= 0 && c.indexOf(' update silent ') >= 0; }), '自动安装应以静默模式启动更新任务：' + calls.join('|'));
     assert(!calls.some(function (c) { return c.indexOf("' spawn ") >= 0 && c.indexOf(' check ') >= 0; }), '不应先启动检查任务');
     assert(els.modal.hidden === true, '自动安装不应弹确认框');
-    assert(seg[2].attrs['aria-checked'] === 'true', '应选中「自动安装」');
+    assert(seg[3].attrs['aria-checked'] === 'true', '应选中「自动安装」');
     cb();
   });
 });
 
 test('自动安装：无更新静默结束（不 toast）', function (cb) {
   runScenario({
-    opt: 2,
+    opt: 3,
     updateOut: 'SCAN\t1\t0\t0\t0\nDONE\t1\t1\t0\t0\nBADGE\t0\nSTG\t0\n'
   }, function (calls, els) {
     assert(calls.some(function (c) { return c.indexOf("' spawn ") >= 0 && c.indexOf(' update ') >= 0; }), '应启动更新任务');
@@ -172,11 +186,11 @@ test('点击分段按钮：保存到 options.sh，失败时回退选中项', fun
   runScenario({ opt: 0 }, function (calls, els, seg) {
     seg[1].click();
     setTimeout(function () {
-      assert(calls.some(function (c) { return c === "'/data/adb/modules/module_updater/scripts/mu' options set 1"; }),
+      assert(calls.some(function (c) { return c === "'/data/adb/modules/adaptive_module_hub/scripts/mu' options set 1"; }),
         '应调用 options set 1；实际调用：' + calls.join(' | '));
       assert(seg[1].attrs['aria-checked'] === 'true', '成功后应选中弹窗询问');
       assert(seg[0].attrs['aria-checked'] === 'false', '关闭应取消选中');
-      assert(els.optDesc.textContent.indexOf('弹窗询问') === 0, '说明应更新为弹窗询问');
+      assert(els.optDesc.textContent.indexOf('仅检查') === 0, '说明应更新为仅检查');
       cb();
     }, 40);
   });
@@ -187,7 +201,7 @@ test('点击分段按钮：保存失败回退原选中项', function (cb) {
     seg[2].click();
     setTimeout(function () {
       assert(seg[0].attrs['aria-checked'] === 'true', '失败应回到关闭');
-      assert(seg[2].attrs['aria-checked'] === 'false', '失败不应选中自动安装');
+      assert(seg[2].attrs['aria-checked'] === 'false', '失败不应选中弹窗询问');
       assert(els.optDesc.textContent.indexOf('关闭') === 0, '说明应保持关闭');
       assert(els.toast.textContent === '保存选项失败', '应提示保存失败');
       cb();
@@ -268,12 +282,12 @@ test('poll 失败时退避重试，不打满固定频率', function (cb) {
 
 test('自动安装无更新：保持无 toast，但结束横幅可见', function (cb) {
   runScenario({
-    opt: 2,
+    opt: 3,
     updateOut: 'SCAN\t1\t0\t0\t0\nDONE\t1\t1\t0\t0\nBADGE\t0\nSTG\t0\n'
   }, function (calls, els) {
     assert(els.toast.textContent === '', '自动模式无更新不应 toast');
-    assert(els.doneBar.hidden === false, '结束后应有完成横幅');
-    assert(els.doneBar.innerHTML.indexOf('检查完成') >= 0, '横幅应提示检查完成');
+    assert(els.scriptDone.hidden === false, '结束后统一安装脚本页应显示完成横幅');
+    assert(els.scriptDone.innerHTML.indexOf('检查完成') >= 0, '横幅应提示检查完成');
     cb();
   });
 });
