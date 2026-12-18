@@ -106,15 +106,15 @@ EOF
 chmod +x "$T/bin/pm"
 cp "$ROOT/scripts/hook_ctl.sh" "$T/scripts/hook_ctl.sh"
 chmod +x "$T/scripts/hook_ctl.sh"
-mkdir -p "$T/hook"; : > "$T/hook/ModulesUpdaterHook.apk"
-export PM_LOG="$T/pm.log" PM_STATE="$T/pm.state" MU_APK_TMP="$T/ModulesUpdaterHook.apk"
+mkdir -p "$T/hook"; : > "$T/hook/ModuleUpdaterHook.apk"
+export PM_LOG="$T/pm.log" PM_STATE="$T/pm.state" MU_APK_TMP="$T/ModuleUpdaterHook.apk"
 PATH="$T/bin:$PATH"
 [ "$(sh "$T/scripts/hook_ctl.sh" status)" = "HOOK=absent" ] || { echo FAIL status absent; exit 1; }
 sh "$T/scripts/hook_ctl.sh" install
 [ "$(sh "$T/scripts/hook_ctl.sh" status)" = "HOOK=installed" ] || { echo FAIL status installed; exit 1; }
 sh "$T/scripts/hook_ctl.sh" uninstall
 [ "$(sh "$T/scripts/hook_ctl.sh" status)" = "HOOK=absent" ] || { echo FAIL status uninstalled; exit 1; }
-grep -q "^install -r $T/ModulesUpdaterHook.apk\$" "$T/pm.log" || { echo FAIL pm install log; exit 1; }
+grep -q "^install -r $T/ModuleUpdaterHook.apk\$" "$T/pm.log" || { echo FAIL pm install log; exit 1; }
 grep -q '^uninstall cn.analytical.modulesupdater.hook$' "$T/pm.log" || { echo FAIL pm uninstall log; exit 1; }
 [ ! -f "$MU_APK_TMP" ] || { echo FAIL temp apk not removed; exit 1; }
 

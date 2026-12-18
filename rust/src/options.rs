@@ -32,7 +32,7 @@ pub fn config_get(ksud: &Path, key: &str) -> String {
         .arg("config")
         .arg("get")
         .arg(key)
-        .env("KSU_MODULE", "modules_updater")
+        .env("KSU_MODULE", "module_updater")
         .output()
     {
         Ok(o) if o.status.success() => o.stdout,
@@ -60,7 +60,7 @@ pub fn config_set(ksud: &Path, key: &str, val: &str) {
         .arg("set")
         .arg(key)
         .arg(val)
-        .env("KSU_MODULE", "modules_updater")
+        .env("KSU_MODULE", "module_updater")
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())

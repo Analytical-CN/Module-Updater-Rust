@@ -24,14 +24,14 @@ struct JobPaths {
 
 fn job_paths() -> JobPaths {
     JobPaths {
-        out: env_path("MU_JOB_OUT", "/data/local/tmp/modules-updater.job.out"),
-        rc: env_path("MU_JOB_RC", "/data/local/tmp/modules-updater.job.rc"),
+        out: env_path("MU_JOB_OUT", "/data/local/tmp/module-updater.job.out"),
+        rc: env_path("MU_JOB_RC", "/data/local/tmp/module-updater.job.rc"),
         active: env_path(
             "MU_JOB_ACTIVE",
-            "/data/local/tmp/modules-updater.job.active",
+            "/data/local/tmp/module-updater.job.active",
         ),
-        token: env_path("MU_JOB_TOKEN", "/data/local/tmp/modules-updater.job.token"),
-        stream: env_path("MU_STREAM", "/data/local/tmp/modules-updater.stream"),
+        token: env_path("MU_JOB_TOKEN", "/data/local/tmp/module-updater.job.token"),
+        stream: env_path("MU_STREAM", "/data/local/tmp/module-updater.stream"),
     }
 }
 
@@ -57,7 +57,7 @@ fn write_stdout(buf: &str) {
 /// 对应 poll.sh [token]：整段输出一次性写出（减少 WebView 轮询路径上的系统调用）。
 pub fn cmd_poll(args: &[String]) -> i32 {
     let jp = job_paths();
-    let state = env_path("MU_STATE", "/data/local/tmp/modules-updater.state");
+    let state = env_path("MU_STATE", "/data/local/tmp/module-updater.state");
     let want = args.first().cloned().unwrap_or_default();
     let mut out = String::new();
 

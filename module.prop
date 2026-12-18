@@ -1,5 +1,5 @@
-id=modules_updater
-name=Modules Updater
+id=module_updater
+name=Module Updater
 version=beta1001
 versionCode=1001
 author=Analytical_CN

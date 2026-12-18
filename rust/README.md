@@ -1,4 +1,4 @@
-# Modules Updater（Rust 重写版）
+# Module Updater（Rust 重写版）
 
 原模块的 shell 脚本层（`scripts/core.sh` 及其 10 个入口脚本）用 Rust 重写为单文件可执行程序 `mu`，无任何第三方 crate 依赖（仅 std），输出协议、落盘文件、环境变量与退出码全部保持原样。
 

@@ -112,7 +112,7 @@ pub fn cmd_hotinstall(ctx: &mut Ctx) -> i32 {
             run_hook_ctl(ctx, "uninstall");
         }
     }
-    println!("[Modules Updater] beta1001 已热安装，无需重启。");
+    println!("[Module Updater] beta1001 已热安装，无需重启。");
     0
 }
 
@@ -129,12 +129,12 @@ fn matches_uninstall_target(name: &str) -> bool {
     }
     matches!(
         name,
-        "modules-updater.state"
-            | "modules-updater.result"
-            | "modules-updater.stream"
-            | "modules-updater.lock"
-    ) || name.starts_with("modules-updater.job.")
-        || name.starts_with("modules_updater.")
+        "module-updater.state"
+            | "module-updater.result"
+            | "module-updater.stream"
+            | "module-updater.lock"
+    ) || name.starts_with("module-updater.job.")
+        || name.starts_with("module_updater.")
 }
 
 /// 对应 uninstall.sh：只清自己的运行残留与偏好，绝不碰其他模块。
@@ -176,7 +176,7 @@ pub fn cmd_uninstall(ctx: &mut Ctx) -> i32 {
                 .arg("config")
                 .arg("delete")
                 .arg(key)
-                .env("KSU_MODULE", "modules_updater")
+                .env("KSU_MODULE", "module_updater")
                 .stdin(Stdio::null())
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())

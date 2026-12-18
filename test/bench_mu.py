@@ -83,7 +83,7 @@ def build_env(base, kind, shell_src, rust_bin):
     scripts = os.path.join(mod, "scripts")
     os.makedirs(scripts)
     write(os.path.join(mod, "module.prop"),
-          "id=modules_updater\nname=Modules Updater\nversion=beta1001\nversionCode=1001\n"
+          "id=module_updater\nname=Module Updater\nversion=beta1001\nversionCode=1001\n"
           "description=bench\n")
     write(os.path.join(mod, "mirrors.conf"),
           "direct|{URL}|3\ngh-proxy|https://gh-proxy.com/{URL}|3\nghfast|https://ghfast.top/{URL}|3\n"

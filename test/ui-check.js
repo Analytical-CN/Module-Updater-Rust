@@ -1,8 +1,8 @@
 
 (function(){
 'use strict';
-var BASE='/data/adb/modules/modules_updater/scripts/';
-var STATE='/data/local/tmp/modules-updater.state';
+var BASE='/data/adb/modules/module_updater/scripts/';
+var STATE='/data/local/tmp/module-updater.state';
 
 var $=function(s){ return document.querySelector(s); };
 var listEl=$('#list'), infoEl=$('#listInfo'), numEl=$('#num'), titleEl=$('#heroTitle'),

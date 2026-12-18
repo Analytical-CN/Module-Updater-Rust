@@ -43,10 +43,10 @@ fn installed(pm: &Path) -> bool {
 
 /// 执行 install / uninstall / status，返回退出码。
 pub fn run(paths: &Paths, action: &str) -> i32 {
-    let src = paths.root.join("hook").join("ModulesUpdaterHook.apk");
+    let src = paths.root.join("hook").join("ModuleUpdaterHook.apk");
     let apk = PathBuf::from(env_or(
         "MU_APK_TMP",
-        "/data/local/tmp/ModulesUpdaterHook.apk",
+        "/data/local/tmp/ModuleUpdaterHook.apk",
     ));
     let pm = find_pm();
     match action {

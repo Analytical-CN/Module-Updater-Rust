@@ -2,7 +2,7 @@
 .workbuddy/
 
 # Build artifacts (published as GitHub Release assets instead)
-Modules-Updater-*.zip
+Module-Updater-*.zip
 
 # Generated test artifacts
 test/out/
@@ -19,5 +19,5 @@ test/final_check.sh
 __pycache__/
 *.pyc
 
-# APK 构建中间产物（hook/out/ModulesUpdaterHook.apk 保留）
+# APK 构建中间产物（hook/out/ModuleUpdaterHook.apk 保留）
 hook/build/

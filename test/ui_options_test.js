@@ -172,7 +172,7 @@ test('点击分段按钮：保存到 options.sh，失败时回退选中项', fun
   runScenario({ opt: 0 }, function (calls, els, seg) {
     seg[1].click();
     setTimeout(function () {
-      assert(calls.some(function (c) { return c === "'/data/adb/modules/modules_updater/scripts/mu' options set 1"; }),
+      assert(calls.some(function (c) { return c === "'/data/adb/modules/module_updater/scripts/mu' options set 1"; }),
         '应调用 options set 1；实际调用：' + calls.join(' | '));
       assert(seg[1].attrs['aria-checked'] === 'true', '成功后应选中弹窗询问');
       assert(seg[0].attrs['aria-checked'] === 'false', '关闭应取消选中');

@@ -1,4 +1,4 @@
-//! Modules Updater Rust 实现入口。
+//! Module Updater Rust 实现入口。
 //!
 //! 支持两种调用形态：
 //! 1. 子命令：`mu check` / `mu update` / `mu status` / `mu poll [token]` / `mu spawn <kind> <token>` /

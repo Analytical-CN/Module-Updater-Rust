@@ -1,4 +1,4 @@
-# Modules Updater
+# Module Updater
 
 面向 KernelSU 的轻量级模块更新器：手动触发检查、并发多镜像测速、一键更新、热安装支持，空闲时零常驻、零占用。
 
@@ -47,7 +47,7 @@ WebUI 底部「自动更新」是三段式开关（保存在模块目录 `option
 - 「关闭」：打开 WebUI 不会自动检测，所有动作都需手动点击。
 - 兼容旧配置：旧版 `options.conf` 里的 `prompt=1` / `auto=1`（无 `mode`）会按 `auto` 优先自动映射为 `2` / `1`，下次保存时统一写为 `mode`。
 - 持久化：选项同时写入 KernelSU module config（`options_mode`）与模块目录 `options.conf`（镜像模式同理存 `mirror_mode` / `mirror.mode`）。模块自身热安装会重置模块目录，热安装回执脚本会从 module config 回读并恢复本地缓存，再按开关状态同步小模块 APK。
-- 小模块安装：APK 先复制到 `/data/local/tmp/ModulesUpdaterHook.apk` 再 `pm install -r`，安装后立即删除中转文件，避免 system_server 读不到 `/data/adb/modules` 下的 APK。
+- 小模块安装：APK 先复制到 `/data/local/tmp/ModuleUpdaterHook.apk` 再 `pm install -r`，安装后立即删除中转文件，避免 system_server 读不到 `/data/adb/modules` 下的 APK。
 
 ## 管理器事件触发（可选 LSPosed 小模块）
 
@@ -56,8 +56,8 @@ WebUI 底部「自动更新」是三段式开关（保存在模块目录 `option
 - **管理器侧前提**：管理器设置里的「检查模块更新」（SukiSU Ultra 默认开启）必须处于开启状态，且实际发起 `updateJson` 请求。SukiSU Ultra 启动后默认落在模块页、切回模块页时会刷新列表并检查已启用模块的更新清单，此时才产生请求；**打开任意模块的 WebUI 本身不会触发**。该设置被关闭时不会产生 `updateJson` 请求，事件触发随之失效，只能依靠打开本页、本页按钮或管理器「执行」。
 - **不修改管理器设置**：主模块安装后自动更新选项默认「关闭」，不修改管理器的任何配置或 `shared_prefs`；需要在 WebUI 的「自动更新」里手动选择模式并完成 LSPosed 授权。
 
-- **随开关安装/卸载**：刷入主模块本身**不会**安装小模块（首次默认「关闭」）；WebUI 把选项从「关闭」切到「弹窗询问」或「自动安装」时才用 `pm install -r` 安装随包的 `hook/ModulesUpdaterHook.apk`，切回「关闭」时 `pm uninstall` 卸载。主模块卸载时也会卸载小模块并清掉本模块的持久化偏好；热安装时若功能原本就开启会同步新版 APK。
-- **首次手动启用**：在 LSPosed 管理器中启用「Modules Updater Hook」并勾选作用域（推荐作用域已声明 `me.weishu.kernelsu`、`com.rifsxd.ksunext`、`com.sukisu.ultra`、`com.resukisu.resukisu`、`me.yuki.fina`、`me.bmax.apatch`、`com.dergoogler.mmrl`，其它分支可手动勾选）；按 LSPosed 提示重启或结束管理器进程后生效。
+- **随开关安装/卸载**：刷入主模块本身**不会**安装小模块（首次默认「关闭」）；WebUI 把选项从「关闭」切到「弹窗询问」或「自动安装」时才用 `pm install -r` 安装随包的 `hook/ModuleUpdaterHook.apk`，切回「关闭」时 `pm uninstall` 卸载。主模块卸载时也会卸载小模块并清掉本模块的持久化偏好；热安装时若功能原本就开启会同步新版 APK。
+- **首次手动启用**：在 LSPosed 管理器中启用「Module Updater Hook」并勾选作用域（推荐作用域已声明 `me.weishu.kernelsu`、`com.rifsxd.ksunext`、`com.sukisu.ultra`、`com.resukisu.resukisu`、`me.yuki.fina`、`me.bmax.apatch`、`com.dergoogler.mmrl`，其它分支可手动勾选）；按 LSPosed 提示重启或结束管理器进程后生效。
 - **触发链路（按可靠性分层）**：
   1. 网络库层：观察 `okhttp3.Request$Builder` 的 `url(String)` / `build()` 与 `java.net.URL.openConnection()`，直接比对完整 `updateJson` 地址（适用于未混淆 OkHttp 的管理器、使用标准库的管理器）。
   2. 系统网络层兜底：观察 `InetAddress.getAllByName/getByName`、`java.net.Socket.connect`（含 Conscrypt 覆盖实现 `AbstractConscryptSocket`）与 `SSLSocketFactory.createSocket(Socket, String, int, boolean)`，按 **`updateJson` 的域名** 匹配。官方 KernelSU 与 SukiSU Ultra 等把 OkHttp 类名整体混淆的发布版靠这一层命中。
@@ -82,7 +82,7 @@ WebUI 底部「自动更新」是三段式开关（保存在模块目录 `option
 
 ## 安装
 
-1. 前往 [Releases](../../releases) 下载最新的 `Modules-Updater-betaXXXX.zip`。
+1. 前往 [Releases](../../releases) 下载最新的 `Module-Updater-betaXXXX.zip`。
 2. 打开 KernelSU 管理器 → 模块 → 从本地安装，选择下载的 zip。
 3. 按管理器提示重启生效。
 
@@ -140,7 +140,7 @@ WebUI 底部「自动更新」是三段式开关（保存在模块目录 `option
 │   ├── api-src/                 # Xposed API 编译桩（不打包进 APK）
 │   ├── src/.../HookEntry.java   # 极小网络请求触发 + 确认弹窗
 │   ├── build.sh                 # 纯 Java 手工构建 APK
-│   └── out/ModulesUpdaterHook.apk
+│   └── out/ModuleUpdaterHook.apk
 ├── webroot/
 │   └── index.html        # MIUIX 风格 WebUI
 ├── build/

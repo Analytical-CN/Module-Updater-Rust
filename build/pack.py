@@ -4,7 +4,7 @@ import stat
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, "Modules-Updater-beta1001.zip")
+OUT = os.path.join(ROOT, "Module-Updater-beta1001.zip")
 
 FILES = [
     "module.prop", "action.sh", "customize.sh", "hotinstall.sh",
@@ -13,7 +13,7 @@ FILES = [
     "scripts/mu", "scripts/check.sh", "scripts/update.sh", "scripts/mirrors.sh",
     "scripts/status.sh", "scripts/options.sh", "scripts/hook.sh", "scripts/hook_ctl.sh",
     "scripts/spawn.sh", "scripts/poll.sh", "webroot/index.html",
-    "hook/out/ModulesUpdaterHook.apk",
+    "hook/out/ModuleUpdaterHook.apk",
     "build/META-INF/com/google/android/update-binary",
     "build/META-INF/com/google/android/updater-script",
 ]
@@ -22,8 +22,8 @@ with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     for rel in FILES:
         src = os.path.join(ROOT, rel)
         arc = rel[len("build/"):] if rel.startswith("build/") else rel
-        if rel == "hook/out/ModulesUpdaterHook.apk":
-            arc = "hook/ModulesUpdaterHook.apk"
+        if rel == "hook/out/ModuleUpdaterHook.apk":
+            arc = "hook/ModuleUpdaterHook.apk"
         info = zipfile.ZipInfo(arc, date_time=(2026, 12, 18, 2, 0, 0))
         mode = 0o755 if arc.endswith(".sh") or arc.endswith("update-binary") or arc == "scripts/mu" else 0o644
         info.external_attr = (stat.S_IFREG | mode) << 16

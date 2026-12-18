@@ -1,6 +1,6 @@
 #!/bin/sh
 # 构建极简 LSPosed 模块 APK（纯 Java，无 Gradle）。
-# 工具链来自 devkit；产物 hook/out/ModulesUpdaterHook.apk。
+# 工具链来自 devkit；产物 hook/out/ModuleUpdaterHook.apk。
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 
@@ -56,11 +56,11 @@ if [ ! -f "$KS" ]; then
         -genkeypair -keystore "$KS" -alias modulesupdater-hook \
         -keyalg RSA -keysize 2048 -validity 10000 \
         -storepass modulesupdater-hook -keypass modulesupdater-hook \
-        -dname "CN=Modules Updater Hook, O=Analytical_CN, C=CN"
+        -dname "CN=Module Updater Hook, O=Analytical_CN, C=CN"
 fi
 "$JAVA" "-Xmx256m" -XX:ActiveProcessorCount=1 -XX:+UseSerialGC \
     -jar "$BT/lib/apksigner.jar" sign \
     --ks "$KS" --ks-key-alias modulesupdater-hook \
     --ks-pass pass:modulesupdater-hook --key-pass pass:modulesupdater-hook \
-    --v4-signing-enabled false --out "$OUT/ModulesUpdaterHook.apk" "$B/aligned.apk"
-echo "OK: $OUT/ModulesUpdaterHook.apk ($(stat -c %s "$OUT/ModulesUpdaterHook.apk") bytes)"
+    --v4-signing-enabled false --out "$OUT/ModuleUpdaterHook.apk" "$B/aligned.apk"
+echo "OK: $OUT/ModuleUpdaterHook.apk ($(stat -c %s "$OUT/ModuleUpdaterHook.apk") bytes)"

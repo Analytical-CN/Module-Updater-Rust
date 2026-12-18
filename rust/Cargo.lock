@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "modules-updater"
+name = "module-updater"
 version = "0.1.0"

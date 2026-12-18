@@ -61,18 +61,18 @@ impl Paths {
             mode_file: root.join("mirror.mode"),
             opt_file: root.join("options.conf"),
             tmp_dir: PathBuf::from(format!("{}.{}", tmp_base, pid)),
-            state_file: PathBuf::from(env_or("MU_STATE", "/data/local/tmp/modules-updater.state")),
+            state_file: PathBuf::from(env_or("MU_STATE", "/data/local/tmp/module-updater.state")),
             result_file: PathBuf::from(env_or(
                 "MU_RESULT",
-                "/data/local/tmp/modules-updater.result",
+                "/data/local/tmp/module-updater.result",
             )),
             stream_file: PathBuf::from(env_or(
                 "MU_STREAM",
-                "/data/local/tmp/modules-updater.stream",
+                "/data/local/tmp/module-updater.stream",
             )),
             lock_dir: PathBuf::from(env_or(
                 "MU_LOCK_DIR",
-                "/data/local/tmp/modules-updater.lock",
+                "/data/local/tmp/module-updater.lock",
             )),
             root,
         }
@@ -98,7 +98,7 @@ pub fn detect_root() -> PathBuf {
             }
         }
     }
-    PathBuf::from("/data/adb/modules/modules_updater")
+    PathBuf::from("/data/adb/modules/module_updater")
 }
 
 /// 运行上下文（主线程持有；工作线程只拿 Paths 的克隆）。

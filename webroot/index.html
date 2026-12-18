@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Modules Updater</title>
+<title>Module Updater</title>
 <style>
   *,*::before,*::after{box-sizing:border-box}
   :root{
@@ -251,7 +251,7 @@
 </head>
 <body>
 <header>
-  <h1>Modules Updater</h1>
+  <h1>Module Updater</h1>
   <p>beta1001 · Analytical_CN · 不常驻，空闲零占用</p>
 </header>
 
@@ -336,10 +336,10 @@
 <script>
 (function(){
 'use strict';
-var BASE='/data/adb/modules/modules_updater/scripts/';
+var BASE='/data/adb/modules/module_updater/scripts/';
 /* Rust 主程序：热路径直接调用二进制，省掉每次轮询的 sh 解释器启动开销 */
 var MU=BASE+'mu';
-var STATE='/data/local/tmp/modules-updater.state';
+var STATE='/data/local/tmp/module-updater.state';
 
 var $=function(s){ return document.querySelector(s); };
 var listEl=$('#list'), infoEl=$('#listInfo'), numEl=$('#num'), titleEl=$('#heroTitle'),

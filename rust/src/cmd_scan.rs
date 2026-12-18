@@ -65,7 +65,7 @@ pub fn cmd_check(ctx: &mut Ctx) -> i32 {
 
     if ctx.human {
         ctx.human_line(&format!(
-            "Modules Updater：已检测 {} 个模块，{} 个可更新，{} 个无法确认。",
+            "Module Updater：已检测 {} 个模块，{} 个可更新，{} 个无法确认。",
             total, upd, err
         ));
         if upd > 0 {
@@ -75,7 +75,7 @@ pub fn cmd_check(ctx: &mut Ctx) -> i32 {
                     upd
                 ));
             } else {
-                ctx.human_line("请打开 Modules Updater 的 WebUI 点「更新全部」执行更新。");
+                ctx.human_line("请打开 Module Updater 的 WebUI 点「更新全部」执行更新。");
             }
         } else {
             ctx.human_line("没有需要更新的模块。");
@@ -110,7 +110,7 @@ pub fn cmd_update(ctx: &mut Ctx) -> i32 {
         None => {
             ctx.out("LOG\t扫描初始化失败");
             if ctx.human {
-                ctx.human_line("Modules Updater：扫描初始化失败。");
+                ctx.human_line("Module Updater：扫描初始化失败。");
             }
             return 1;
         }
@@ -142,7 +142,7 @@ pub fn cmd_update(ctx: &mut Ctx) -> i32 {
         ctx.out("DONE\t0\t0\t0\t0");
         if ctx.human {
             ctx.human_line(&format!(
-                "Modules Updater：已检测 {} 个模块，没有需要更新的模块。",
+                "Module Updater：已检测 {} 个模块，没有需要更新的模块。",
                 total
             ));
         }
@@ -194,7 +194,7 @@ pub fn cmd_update(ctx: &mut Ctx) -> i32 {
         ctx.out("LOG\t另一个更新链路正在安装，本次已取消，请稍后再试。");
         ctx.out("DONE\t0\t0\t0\t0");
         if ctx.human {
-            ctx.human_line("Modules Updater：另一个更新链路正在安装，本次已取消。");
+            ctx.human_line("Module Updater：另一个更新链路正在安装，本次已取消。");
         }
         ctx.cleanup();
         return 1;
@@ -315,7 +315,7 @@ pub fn cmd_update(ctx: &mut Ctx) -> i32 {
         ok, fail, installed, failed
     ));
     if ctx.human {
-        ctx.human_line(&format!("Modules Updater：{}。", desc_text));
+        ctx.human_line(&format!("Module Updater：{}。", desc_text));
     }
     ctx.cleanup();
     0

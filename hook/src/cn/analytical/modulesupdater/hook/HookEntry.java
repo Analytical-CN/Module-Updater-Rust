@@ -38,7 +38,7 @@ import de.robv.android.xposed.XposedBridge;
 import de.robv.android.xposed.callbacks.XC_LoadPackage;
 
 /**
- * Modules Updater 可选的 LSPosed 事件触发模块（极小实现）。
+ * Module Updater 可选的 LSPosed 事件触发模块（极小实现）。
  *
  * 思路：不定位任何管理器内部类，只在管理器进程里观察网络请求。
  * 管理器检查模块更新时必然请求各模块 module.prop 的 updateJson，
@@ -50,7 +50,7 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage;
 public class HookEntry implements IXposedHookLoadPackage {
     private static final String TAG = "ModulesUpdaterHook";
     private static final String SELF_PKG = "cn.analytical.modulesupdater.hook";
-    private static final String SCRIPT = "/data/adb/modules/modules_updater/scripts/mu";
+    private static final String SCRIPT = "/data/adb/modules/module_updater/scripts/mu";
     private static final String CMD_PREFIX = "'" + SCRIPT + "' hook ";
     private static final long DEBOUNCE_MS = 12000L;
 
