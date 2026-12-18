@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Modules Updater Hook</string>
+    <string name="hook_desc">Modules Updater 事件触发（可选）：管理器检查模块更新时调用本模块脚本</string>
+</resources>

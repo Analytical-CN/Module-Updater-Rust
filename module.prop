@@ -1,0 +1,6 @@
+id=modules_updater
+name=Modules Updater
+version=beta1001
+versionCode=1001
+author=Analytical_CN
+description=模块更新器：默认只检测，三段式可选弹窗询问/自动安装；并发选最快镜像、逐个交给 KernelSU；空闲零占用，支持热安装与可选 LSPosed 事件触发。

@@ -1,0 +1,122 @@
+//! Modules Updater Rust 实现入口。
+//!
+//! 支持两种调用形态：
+//! 1. 子命令：`mu check` / `mu update` / `mu status` / `mu poll [token]` / `mu spawn <kind> <token>` /
+//!    `mu options get|set <m>` / `mu mirrors get|set <m>` / `mu hook urls|trigger|update` /
+//!    `mu hook-ctl install|uninstall|status` / `mu action` / `mu hotinstall` / `mu uninstall` /
+//!    `mu prop <file> <key>`。
+//! 2. 多调用（busybox 风格）：可执行文件改名为 `check.sh` / `poll.sh` / `hook_ctl.sh` 等，
+//!    自动按同名子命令分发，调用方无需改参数。
+
+mod cmd_hook;
+mod cmd_scan;
+mod cmd_web;
+mod ctx;
+mod desc;
+mod fetch;
+mod hookctl;
+mod lock;
+mod manifest;
+mod mirrors;
+mod options;
+mod scan;
+mod state;
+mod util;
+
+use std::path::Path;
+
+fn usage() -> i32 {
+    eprintln!(
+        "用法: mu <check|update|status|poll|spawn|options|mirrors|hook|hook-ctl|action|hotinstall|uninstall|prop> [参数...]"
+    );
+    2
+}
+
+fn main() {
+    let code = run();
+    std::process::exit(code);
+}
+
+fn run() -> i32 {
+    let raw: Vec<String> = std::env::args().collect();
+    let argv0 = raw.first().cloned().unwrap_or_default();
+    let base = Path::new(&argv0)
+        .file_name()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let stem = base.strip_suffix(".sh").unwrap_or(&base).replace('_', "-");
+
+    const KNOWN: &[&str] = &[
+        "check",
+        "update",
+        "status",
+        "poll",
+        "spawn",
+        "options",
+        "mirrors",
+        "hook",
+        "hook-ctl",
+        "action",
+        "hotinstall",
+        "uninstall",
+        "prop",
+    ];
+
+    let (sub, args): (String, Vec<String>) = if KNOWN.contains(&stem.as_str()) {
+        (stem, raw[1..].to_vec())
+    } else {
+        match raw.get(1) {
+            Some(s) => (s.clone(), raw[2..].to_vec()),
+            None => return usage(),
+        }
+    };
+
+    match sub.as_str() {
+        "check" => {
+            let mut ctx = ctx::Ctx::new();
+            cmd_scan::cmd_check(&mut ctx)
+        }
+        "update" => {
+            let mut ctx = ctx::Ctx::new();
+            cmd_scan::cmd_update(&mut ctx)
+        }
+        "status" => {
+            let mut ctx = ctx::Ctx::new();
+            cmd_web::cmd_status(&mut ctx)
+        }
+        "poll" => cmd_web::cmd_poll(&args),
+        "spawn" => cmd_web::cmd_spawn(&args),
+        "__job" => cmd_web::cmd_job(&args),
+        "options" => {
+            let mut ctx = ctx::Ctx::new();
+            cmd_web::cmd_options(&mut ctx, &args)
+        }
+        "mirrors" => {
+            let mut ctx = ctx::Ctx::new();
+            cmd_web::cmd_mirrors(&mut ctx, &args)
+        }
+        "hook" => {
+            let mut ctx = ctx::Ctx::new();
+            cmd_hook::cmd_hook(&mut ctx, &args)
+        }
+        "hook-ctl" | "hookctl" => {
+            let paths = ctx::Paths::detect();
+            let action = args.first().map(String::as_str).unwrap_or("");
+            hookctl::run(&paths, action)
+        }
+        "action" => {
+            let mut ctx = ctx::Ctx::new();
+            cmd_hook::cmd_action(&mut ctx)
+        }
+        "hotinstall" => {
+            let mut ctx = ctx::Ctx::new();
+            cmd_hook::cmd_hotinstall(&mut ctx)
+        }
+        "uninstall" => {
+            let mut ctx = ctx::Ctx::new();
+            cmd_hook::cmd_uninstall(&mut ctx)
+        }
+        "prop" => cmd_hook::cmd_prop(&args),
+        _ => usage(),
+    }
+}

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 推荐作用域：常见 KernelSU 系管理器包名。未列出的分支可在 LSPosed 中手动勾选。 -->
+    <string-array name="xposed_scope">
+        <item>me.weishu.kernelsu</item>
+        <item>com.rifsxd.ksunext</item>
+        <item>com.sukisu.ultra</item>
+        <item>com.resukisu.resukisu</item>
+        <item>me.yuki.fina</item>
+        <item>me.bmax.apatch</item>
+        <item>com.dergoogler.mmrl</item>
+    </string-array>
+</resources>

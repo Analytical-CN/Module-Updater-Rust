@@ -1,0 +1,15 @@
+[package]
+name = "modules-updater"
+version = "0.1.0"
+edition = "2021"
+description = "Modules Updater 的 Rust 重构实现（无外部依赖，兼容原 shell 脚本协议）"
+
+[[bin]]
+name = "mu"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true

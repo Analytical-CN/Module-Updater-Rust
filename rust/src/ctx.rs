@@ -1,0 +1,179 @@
+//! 运行上下文：路径解析、环境变量、协议输出与临时目录。
+//!
+//! 路径全部沿用原 shell 脚本的环境变量约定（MU_ROOT / MODULES_DIR / KSUD / CURL /
+//! MU_TMP_BASE / MU_STATE / MU_RESULT / MU_STREAM / MU_LOCK_DIR 等），
+//! 空值等同未设置（shell 的 `:-` 语义）。
+
+use std::cell::RefCell;
+use std::fs;
+use std::fs::File;
+use std::io::{BufWriter, Write};
+use std::path::PathBuf;
+
+use crate::desc::Desc;
+use crate::lock::Lock;
+use crate::mirrors::MirrorsState;
+use crate::options::Options;
+
+/// 环境变量取值：未设置或为空时用默认值。
+pub fn env_or(key: &str, def: &str) -> String {
+    match std::env::var(key) {
+        Ok(v) if !v.is_empty() => v,
+        _ => def.to_string(),
+    }
+}
+
+/// 环境变量取值：未设置或为空时返回 None。
+pub fn env_opt(key: &str) -> Option<String> {
+    match std::env::var(key) {
+        Ok(v) if !v.is_empty() => Some(v),
+        _ => None,
+    }
+}
+
+/// 所有子任务（扫描线程、下载、安装）共享的只读路径集合。
+#[derive(Clone)]
+pub struct Paths {
+    pub root: PathBuf,
+    pub modules_dir: PathBuf,
+    pub ksud: PathBuf,
+    pub curl: PathBuf,
+    pub tmp_dir: PathBuf,
+    pub state_file: PathBuf,
+    pub result_file: PathBuf,
+    pub stream_file: PathBuf,
+    pub lock_dir: PathBuf,
+    pub opt_file: PathBuf,
+    pub mode_file: PathBuf,
+    pub conf_file: PathBuf,
+}
+
+impl Paths {
+    pub fn detect() -> Paths {
+        let root = detect_root();
+        let tmp_base = env_or("MU_TMP_BASE", "/data/local/tmp/mu");
+        let pid = std::process::id();
+        Paths {
+            modules_dir: PathBuf::from(env_or("MODULES_DIR", "/data/adb/modules")),
+            ksud: PathBuf::from(env_or("KSUD", "/data/adb/ksu/bin/ksud")),
+            curl: PathBuf::from(env_or("CURL", "/system/bin/curl")),
+            conf_file: root.join("mirrors.conf"),
+            mode_file: root.join("mirror.mode"),
+            opt_file: root.join("options.conf"),
+            tmp_dir: PathBuf::from(format!("{}.{}", tmp_base, pid)),
+            state_file: PathBuf::from(env_or("MU_STATE", "/data/local/tmp/modules-updater.state")),
+            result_file: PathBuf::from(env_or(
+                "MU_RESULT",
+                "/data/local/tmp/modules-updater.result",
+            )),
+            stream_file: PathBuf::from(env_or(
+                "MU_STREAM",
+                "/data/local/tmp/modules-updater.stream",
+            )),
+            lock_dir: PathBuf::from(env_or(
+                "MU_LOCK_DIR",
+                "/data/local/tmp/modules-updater.lock",
+            )),
+            root,
+        }
+    }
+}
+
+/// 模块根目录：MU_ROOT 环境变量优先，其次按可执行文件位置推断
+/// （位于 scripts/ 下取上一级；位于含 module.prop 的目录取自身），最后回落安装默认路径。
+pub fn detect_root() -> PathBuf {
+    if let Some(v) = env_opt("MU_ROOT") {
+        return PathBuf::from(v);
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        let exe = fs::canonicalize(&exe).unwrap_or(exe);
+        if let Some(dir) = exe.parent() {
+            if dir.file_name().map(|s| s == "scripts").unwrap_or(false) {
+                if let Some(p) = dir.parent() {
+                    return p.to_path_buf();
+                }
+            }
+            if dir.join("module.prop").is_file() {
+                return dir.to_path_buf();
+            }
+        }
+    }
+    PathBuf::from("/data/adb/modules/modules_updater")
+}
+
+/// 运行上下文（主线程持有；工作线程只拿 Paths 的克隆）。
+pub struct Ctx {
+    pub paths: Paths,
+    /// 协议输出开关：update 的 MU_HUMAN 模式会把 stdout 重定向到 /dev/null，对应这里关闭。
+    pub proto: bool,
+    /// MU_HUMAN=1：输出面向人的结论。
+    pub human: bool,
+    pub options: Options,
+    pub mirrors: MirrorsState,
+    pub lock: Lock,
+    pub desc: Desc,
+    /// 非空时协议输出写入该文件而不是 stdout（对应 `spawn` 任务把 stdout 重定向到 JOB_OUT）。
+    out_file: Option<RefCell<BufWriter<File>>>,
+}
+
+impl Ctx {
+    pub fn new() -> Ctx {
+        let paths = Paths::detect();
+        let human = env_or("MU_HUMAN", "0") == "1";
+        Ctx {
+            lock: Lock::new(paths.lock_dir.clone()),
+            desc: Desc::new(paths.root.clone(), paths.ksud.clone()),
+            paths,
+            proto: true,
+            human,
+            options: Options::default(),
+            mirrors: MirrorsState::default(),
+            out_file: None,
+        }
+    }
+
+    /// 把协议输出重定向到文件（缓冲写，结束前调用 flush_output）。
+    pub fn set_output_file(&mut self, f: File) {
+        self.out_file = Some(RefCell::new(BufWriter::new(f)));
+    }
+
+    fn write_line(&self, line: &str) {
+        match &self.out_file {
+            Some(buf) => {
+                let mut w = buf.borrow_mut();
+                let _ = w.write_all(line.as_bytes());
+                let _ = w.write_all(b"\n");
+            }
+            None => println!("{}", line),
+        }
+    }
+
+    /// 写一行协议输出（受 proto 开关控制）。
+    pub fn out(&self, line: &str) {
+        if self.proto {
+            self.write_line(line);
+        }
+    }
+
+    /// 面向人的结论行：不受 proto 开关影响（对应 fd 3 / 直接 printf）。
+    pub fn human_line(&self, line: &str) {
+        self.write_line(line);
+    }
+
+    /// 初始化本次运行的临时目录（mkdir -p）。
+    pub fn init_tmp(&self) -> bool {
+        fs::create_dir_all(&self.paths.tmp_dir).is_ok()
+    }
+
+    /// 清理本次运行的临时目录。
+    pub fn cleanup(&self) {
+        let _ = fs::remove_dir_all(&self.paths.tmp_dir);
+    }
+
+    /// 结束前把文件输出刷盘（stdout 不需要）。
+    pub fn finish_output(&self) {
+        if let Some(buf) = &self.out_file {
+            let _ = buf.borrow_mut().flush();
+        }
+    }
+}
