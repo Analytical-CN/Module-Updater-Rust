@@ -62,27 +62,30 @@ def blob_bytes(sha):
     return subprocess.check_output(["git", "-C", ROOT, "cat-file", "blob", sha])
 
 
+def changelog_section(version):
+    """从 CHANGELOG.md 提取指定版本的条目，作为 Release 页「本版变化」来源。"""
+    path = os.path.join(ROOT, "CHANGELOG.md")
+    if not os.path.isfile(path):
+        return ""
+    text = open(path, encoding="utf-8").read()
+    m = re.search(rf"^## \[{re.escape(version)}\][^\n]*\n(.*?)(?=^## \[|\Z)", text, re.M | re.S)
+    return m.group(1).strip() if m else ""
+
+
 def build_release_body(version, code, zip_name, zip_size, zip_sha):
+    changes = changelog_section(version) or "本版变更见 [CHANGELOG.md](CHANGELOG.md)。"
     return f"""# Module Updater {version}
 
-**KernelSU 轻量模块更新器** · 单文件 Rust 核心 · 空闲零常驻、零轮询
+> KernelSU 轻量模块更新器 · 单文件 Rust 核心 · 空闲零常驻 · GPL-3.0-only
 
-多镜像并发测速、模块仓库与本地安装、四段式自动更新，都收进一个 WebUI。
+{changes}
 
-## 本版亮点
+## 下载与安装
 
-- **模块 ID 迁移**：全新 `adaptive_module_hub`，热安装自动清理旧 `module_updater` / `modules_updater` 残留并迁移配置；显示名保持 `Module Updater`。
-- **更顺手的界面**：顶部悬浮卡片、底栏三页签；镜像模式点选即应用，自定义镜像源原位展开；安装页「模块仓库 / 本地安装」一键切换。
-- **完整的安装体验**：自动 / 快速 / 全盘三档扫描，同名包叠卡收起，README 直读，音量键交互脚本实时日志；统一安装脚本页与双阈值超时，静默安装可选无交互。
-- **可靠的更新链路**：并发多镜像探测最快源，四段式自动更新（关闭 / 仅检查 / 弹窗询问 / 自动安装），独立 LSPosed Hook 开关，更新后自动弹出重启按钮。
-- **克制的开源实现**：Rust 核心无第三方 crate，WebUI 轻量原生实现；GPL-3.0-only。
-
-## 安装
-
-1. 下载下方附件 `{zip_name}`。
-2. 在 KernelSU / SukiSU 管理器中「从本地安装」刷入（支持热安装）。
-3. 从旧版迁移：旧 ID 为 `module_updater` / `modules_updater`，与新版不是同一模块；建议卸载旧模块后刷入本包，重启一次完成切换。
-4. 可选：在设置页开启「LSPosed Hook」，并在 LSPosed 中启用随包小模块、勾选管理器作用域。
+1. 下载本页附件 `{zip_name}`。
+2. 在 KernelSU / SukiSU Ultra 管理器中「从本地安装」刷入（支持热安装）。
+3. 旧 ID（`module_updater` / `modules_updater`）的包已废弃；升级请先卸载旧模块再刷入本包，重启一次完成切换。
+4. 可选：设置页开启「LSPosed Hook」，在 LSPosed 中启用随包小模块并勾选管理器作用域。
 
 ## 文件校验
 
@@ -90,11 +93,8 @@ def build_release_body(version, code, zip_name, zip_size, zip_sha):
 | --- | --- | --- |
 | `{zip_name}` | {zip_size:,} 字节 | `{zip_sha}` |
 
-## 许可
-
-[GPL-3.0-only](LICENSE)。源码在仓库 `rust/` 目录，欢迎 Issue / PR。
+完整历史见 [CHANGELOG.md](CHANGELOG.md)，用法见 [README.md](README.md)。源码位于仓库 `rust/` 目录。
 """
-
 
 def deprecate_older_releases(base, token, keep_tag=""):
     """把除 keep_tag 外的旧 Release 标记为已废弃，并移除旧附件，避免误装旧 id 包。"""

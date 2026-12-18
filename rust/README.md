@@ -1,5 +1,7 @@
 # Module Updater（Rust 重写版）
 
+> 本文档面向实现与开发；安装和用法见 [README](../README.md)，版本变化见 [CHANGELOG](../CHANGELOG.md)。
+
 原模块的 shell 脚本层（`scripts/core.sh` 及其 10 个入口脚本）用 Rust 重写为单文件可执行程序 `mu`，无任何第三方 crate 依赖（仅 std），输出协议、落盘文件、环境变量与退出码全部保持原样。
 
 模块 id 为 `adaptive_module_hub`（显示名保持 `Module Updater`），Rust 中常量 `ctx::MODULE_ID` 同时用于默认模块目录回退与 KernelSU module config 的 `KSU_MODULE` 命名空间；运行时状态/临时文件名仍沿用 `module-updater.*`（与显示名一致，迁移无需清旧状态）。
