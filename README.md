@@ -150,6 +150,7 @@ WebUI 底部「自动更新」是三段式开关（保存在模块目录 `option
     ├── sim.sh            # 本地仿真端到端测试（假 curl/ksud）
     ├── hook_sim.sh       # hook/options/hook_ctl 分发与联动回归
     ├── persist_test.sh   # 设置持久化与热安装回执回归
+    ├── perm_test.sh      # 安装解压 0644 后执行位自愈回归
     ├── ui_options_test.js# WebUI 行为回归（Node，无浏览器）
     ├── bench_mu.py       # shell/Rust 单次调用与端到端基准
     ├── pack_test.py      # 生成 v1/v2 测试包
@@ -169,6 +170,7 @@ cp rust/target/aarch64-linux-android/release/mu scripts/mu
 sh test/sim.sh
 sh test/hook_sim.sh
 sh test/persist_test.sh
+sh test/perm_test.sh
 node test/ui_options_test.js
 
 # 基准（shell 旧实现 vs Rust 实现）
