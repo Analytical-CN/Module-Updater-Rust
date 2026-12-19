@@ -316,7 +316,7 @@ pub fn cmd_hotinstall(ctx: &mut Ctx) -> i32 {
             let _ = run_hook_ctl(ctx, "uninstall");
         }
     }
-    println!("[Module Updater] beta1003 已热安装，无需重启。");
+    println!("[Module Updater] beta1004 已热安装，无需重启。");
     0
 }
 

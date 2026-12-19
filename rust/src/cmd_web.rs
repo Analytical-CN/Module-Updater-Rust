@@ -603,6 +603,21 @@ pub fn cmd_mirrors(ctx: &mut Ctx, args: &[String]) -> i32 {
             options::config_set(&paths.ksud, "mirror_mode", &m);
             0
         }
+        Some("open") => {
+            let url = args.get(1).cloned().unwrap_or_default();
+            if !url.starts_with("https://github.com/")
+                || url.chars().any(|c| c.is_control() || c.is_whitespace())
+            {
+                eprintln!("只支持 https://github.com/ 页面链接");
+                return 2;
+            }
+            let st = mirrors::load(&paths.conf_file, &paths.mode_file, &paths.ksud);
+            match mirrors::pick_open_url(&paths.curl, &url, &st.entries) {
+                Some((_, target)) => ctx.out(&target),
+                None => ctx.out(&url),
+            }
+            0
+        }
         Some("test") => run_mirrors_test(ctx),
         Some("set-conf") => {
             let b = args.get(1).cloned().unwrap_or_default();
@@ -636,7 +651,7 @@ pub fn cmd_mirrors(ctx: &mut Ctx, args: &[String]) -> i32 {
             }
         },
         _ => {
-            eprintln!("用法: mirrors.sh get | set <模式> | test | set-conf <base64> | reset-conf");
+            eprintln!("用法: mirrors get | set <模式> | open <github-url> | test | set-conf <base64> | reset-conf");
             1
         }
     }

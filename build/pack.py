@@ -18,6 +18,7 @@ FILES = [
     "scripts/status.sh", "scripts/options.sh", "scripts/hook.sh", "scripts/hook_ctl.sh",
     "scripts/spawn.sh", "scripts/poll.sh", "webroot/index.html",
     "webroot/img/donate.png", "webroot/img/lsp_icon.png",
+    "repo-indexes/author.conf",
     "hook/out/ModuleUpdaterHook.apk",
     "build/META-INF/com/google/android/update-binary",
     "build/META-INF/com/google/android/updater-script",

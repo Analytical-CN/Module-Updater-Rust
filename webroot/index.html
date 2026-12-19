@@ -458,13 +458,17 @@
   .about-item .t span{display:block;font-size:var(--fs-11);color:var(--sub);margin-top:2px;
     line-height:1.45;word-break:break-word}
   .about-item .go{flex:none;color:var(--sub);font-size:var(--fs-16,17px);font-weight:700}
-  .about-item[role="button"]{cursor:pointer;transition:background .15s,transform .12s}
-  .about-item[role="button"]:active{background:var(--ghost);transform:scale(.99)}
-  .about-item.entry{background:var(--primary-soft);box-shadow:inset 0 0 0 1px var(--line-strong);padding:11px 12px}
-  .about-item.entry:active{background:var(--primary-soft)}
-  .about-item.entry .entry-go{flex:none;display:inline-flex;align-items:center;gap:3px;
-    background:var(--primary);color:var(--on-primary);font-size:var(--fs-11);font-weight:700;
-    padding:6px 11px;border-radius:var(--r-pill);white-space:nowrap;
+  /* 可点条目：与普通信息行同底，仅在右侧放主色浅胶囊「前往」表达可操作；支持开发保留主色强调层 */
+  .about-item[role="button"],.about-item[role="link"]{cursor:pointer;
+    transition:background .15s,transform .12s,box-shadow .15s}
+  .about-item[role="button"]:active,.about-item[role="link"]:active{background:var(--ghost);transform:scale(.995)}
+  .about-item.entry{background:var(--fill);box-shadow:inset 0 0 0 1px var(--line);padding:10px 11px 10px 12px}
+  .about-item.entry.accent{background:var(--primary-soft);box-shadow:inset 0 0 0 1px var(--line-strong)}
+  .about-item.entry .entry-go{flex:none;display:inline-flex;align-items:center;justify-content:center;
+    min-height:28px;padding:0 10px;border-radius:var(--r-pill);
+    background:var(--card);color:var(--primary);font-size:var(--fs-11);font-weight:700;
+    white-space:nowrap;box-shadow:inset 0 0 0 1px var(--line-strong)}
+  .about-item.entry.accent .entry-go{background:var(--primary);color:var(--on-primary);
     box-shadow:0 2px 8px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.18)}
   .donate-card{max-width:380px}
   .donate-card .modal-body{max-height:none;overflow:visible}
@@ -486,7 +490,7 @@
       <span class="self-badge idle" id="selfBadge" role="status" aria-live="polite">未检测</span>
     </div>
     <div class="head-meta">
-      <span class="hm-item"><span class="hm-k">版本</span><b class="hm-v" id="headVer">beta1003</b><span class="hm-code" id="headCode">(1002)</span></span>
+      <span class="hm-item"><span class="hm-k">版本</span><b class="hm-v" id="headVer">beta1004</b><span class="hm-code" id="headCode">(1002)</span></span>
       <span class="hm-sep" aria-hidden="true"></span>
       <span class="hm-item"><span class="hm-k">作者</span><b class="hm-v">Analytical_CN</b></span>
     </div>
@@ -552,24 +556,24 @@
 
   <div id="panelInstall" class="panel" role="tabpanel" aria-labelledby="tabInstall" hidden>
     <div class="seg subseg" id="instSeg" role="tablist" aria-label="安装来源">
-      <button type="button" class="seg-item" id="instRepoTab" role="tab" aria-selected="false" aria-controls="instRepo">模块仓库</button>
-      <button type="button" class="seg-item" id="instLocalTab" role="tab" aria-selected="true" aria-controls="instLocal">本地安装</button>
+      <button type="button" class="seg-item" id="instRepoTab" role="tab" aria-selected="true" aria-controls="instRepo">模块仓库</button>
+      <button type="button" class="seg-item" id="instLocalTab" role="tab" aria-selected="false" aria-controls="instLocal">本地安装</button>
     </div>
-    <div id="instRepo" role="tabpanel" hidden>
+    <div id="instRepo" role="tabpanel">
       <section class="card">
         <div class="row2">
-          <input type="text" id="repoSearch" placeholder="输入模块名、id 或作者" aria-label="搜索官方仓库">
+          <input type="text" id="repoSearch" placeholder="输入模块名、id 或作者" aria-label="搜索模块仓库">
           <button type="button" class="btn primary small" id="repoSearchBtn">搜索</button>
         </div>
         <div class="row" style="margin-top:2px">
-          <span class="hint" id="repoMeta" style="margin:0;flex:1">官方仓库索引 · 尚未加载</span>
+          <span class="hint" id="repoMeta" style="margin:0;flex:1">模块仓库索引 · 尚未加载</span>
           <button type="button" class="btn ghost small" id="repoRefresh">刷新索引</button>
         </div>
       </section>
       <div id="repoList"></div>
       <div id="repoDone" class="done-bar" role="status" hidden></div>
     </div>
-    <div id="instLocal" role="tabpanel">
+    <div id="instLocal" role="tabpanel" hidden>
       <section class="card">
         <div class="row">
           <button type="button" class="btn primary" id="scanBtn">开始扫描</button>
@@ -689,7 +693,7 @@
       <div class="about-hero">
         <div class="about-logo"><img src="img/lsp_icon.png" alt="Module Updater LSPosed 模块图标" loading="lazy" decoding="async"></div>
         <div class="about-title">Module Updater</div>
-        <div class="about-ver">beta1003 · Analytical_CN</div>
+        <div class="about-ver">beta1004 · Analytical_CN</div>
         <div class="about-tag">KernelSU 模块中心 · 更新 / 安装 / 扫描 / 镜像 / Hook</div>
       </div>
       <div class="about-group">
@@ -697,13 +701,36 @@
         <div class="about-item">
           <div class="t"><b>Analytical_CN</b><span>项目发起人 · Rust 内核 / WebUI</span></div>
         </div>
-        <div class="about-item entry" id="supEntry" data-donate="1" role="button" tabindex="0" aria-label="打开支持开发">
-          <div class="t"><b>支持开发</b><span>捐赠纯自愿，不影响任何功能</span></div>
+        <div class="about-item entry accent" id="supEntry" data-donate="1" role="button" tabindex="0" aria-label="打开支持开发">
+          <div class="t"><b>支持开发</b><span>如果它帮到了你，欢迎支持开发</span></div>
           <span class="entry-go">打开 ›</span>
         </div>
       </div>
       <div class="about-group">
+        <div class="ag-t">模块推荐</div>
+        <div class="about-item entry" id="aboutModDualwifi" role="link" tabindex="0" aria-label="通过镜像站打开 DualWifi 仓库">
+          <div class="t"><b>DualWifi 双频并联</b><span>github.com/Analytical-CN/DualWifi</span></div>
+          <span class="entry-go">前往 ›</span>
+        </div>
+        <div class="about-item entry" id="aboutModChargeBoost" role="link" tabindex="0" aria-label="通过镜像站打开 ChargeBoost 仓库">
+          <div class="t"><b>ChargeBoost</b><span>github.com/Analytical-CN/ChargeBoost</span></div>
+          <span class="entry-go">前往 ›</span>
+        </div>
+        <div class="about-item entry" id="aboutModTailscaled" role="link" tabindex="0" aria-label="通过镜像站打开 Tailscaled Next 仓库">
+          <div class="t"><b>Tailscaled Next</b><span>github.com/Analytical-CN/Tailscaled-Next</span></div>
+          <span class="entry-go">前往 ›</span>
+        </div>
+        <div class="about-item entry" id="aboutModSelf" role="link" tabindex="0" aria-label="通过镜像站打开本模块仓库">
+          <div class="t"><b>Module Updater</b><span>github.com/Analytical-CN/Module-Updater-Rust · 本模块</span></div>
+          <span class="entry-go">前往 ›</span>
+        </div>
+      </div>
+      <div class="about-group">
         <div class="ag-t">项目信息</div>
+        <div class="about-item entry" id="repoEntry" role="link" tabindex="0" aria-label="通过镜像选择打开作者 GitHub 主页">
+          <div class="t"><b>GitHub 主页</b><span>github.com/Analytical-CN · 全部开源模块</span></div>
+          <span class="entry-go">前往 ›</span>
+        </div>
         <div class="about-item">
           <div class="t"><b>模块 ID</b><span class="code">adaptive_module_hub</span></div>
         </div>
@@ -1821,7 +1848,7 @@ var bootSwitchEl=q('bootSwitch'), hookSwitchEl=q('hookSwitch'), noInputSwitchEl=
 var heroCardEl=q('heroCard'), listHeadEl=q('listHead'), scriptPanelEl=q('scriptPanel'), scriptTitleEl=q('scriptTitle'), scriptSubEl=q('scriptSub'), scriptBadgeEl=q('scriptBadge'), scriptDoneEl=q('scriptDone'), scriptEventsEl=q('scriptEvents'), scriptLogEl=q('scriptLog'), scriptBackEl=q('scriptBack');
 var readmeModalEl=q('readmeModal'), rmTitleEl=q('rmTitle'), rmBodyEl=q('rmBody'), rmCloseEl=q('rmClose');
 var rebootFabEl=q('rebootFab'), rebootLabelEl=q('rebootLabel');
-var aboutCardEl=q('aboutCard'), supEntryEl=q('supEntry'), dnModalEl=q('dnModal'), dnCloseEl=q('dnClose'), dnNoMoreEl=q('dnNoMore'), dnSaveEl=q('dnSave'), dnQrImgEl=q('dnQrImg'), dnMsgEl=q('dnMsg');
+var aboutCardEl=q('aboutCard'), supEntryEl=q('supEntry'), repoEntryEl=q('repoEntry'), dnModalEl=q('dnModal'), dnCloseEl=q('dnClose'), dnNoMoreEl=q('dnNoMore'), dnSaveEl=q('dnSave'), dnQrImgEl=q('dnQrImg'), dnMsgEl=q('dnMsg');
 var modePickEl=q('modePick'), modeBtnEl=q('modeBtn'), modeBtnTextEl=q('modeBtnText'), modeMenuEl=q('modeMenu');
 var selfBadgeEl=q('selfBadge'), headVerEl=q('headVer'), headCodeEl=q('headCode');
 var selfInfo=null;
@@ -1858,6 +1885,49 @@ if(rebootFabEl&&rebootFabEl.addEventListener) rebootFabEl.addEventListener('clic
 if(supEntryEl&&supEntryEl.addEventListener){
   supEntryEl.addEventListener('click', function(){ openDonate(false); });
   supEntryEl.addEventListener('keydown', function(e){ if(e&&(e.key==='Enter'||e.key===' ')){ if(e.preventDefault) e.preventDefault(); openDonate(false); } });
+}
+/* 关于页 GitHub 入口：先按当前镜像模式并发探测选择最快的可用镜像站（mu mirrors open），
+   再交给系统浏览器打开；镜像全部失败时回退官方直连地址。 */
+var GH_OPEN_LINKS=[
+  ['repoEntry','https://github.com/Analytical-CN'],
+  ['aboutModDualwifi','https://github.com/Analytical-CN/DualWifi'],
+  ['aboutModChargeBoost','https://github.com/Analytical-CN/ChargeBoost'],
+  ['aboutModTailscaled','https://github.com/Analytical-CN/Tailscaled-Next'],
+  ['aboutModSelf','https://github.com/Analytical-CN/Module-Updater-Rust']
+];
+var ghOpenBusy=false;
+function launchUrl(target, fallback){
+  if(typeof target!=='string' || !/^https:\/\//.test(target) || /[\s'"\x00-\x1f]/.test(target)) target=fallback;
+  exec("/system/bin/am start -a android.intent.action.VIEW -d '"+target+"'", function(r){
+    if(r && r.errno===0) return;
+    try{ if(typeof window!=='undefined' && typeof window.open==='function'){ window.open(target,'_blank'); return; } }catch(e){}
+    toast('无法打开浏览器，请访问 '+fallback, true);
+  }, 10000);
+}
+function openGithubMirror(url){
+  if(ghOpenBusy || typeof url!=='string' || url.indexOf('https://github.com/')!==0) return;
+  ghOpenBusy=true;
+  toast('正在选择最快的 GitHub 镜像…');
+  exec("'"+MU+"' mirrors open '"+url+"'", function(r){
+    ghOpenBusy=false;
+    var target=url;
+    if(r && r.errno===0){
+      var lines=String(r.stdout||'').split('\n');
+      for(var i=0;i<lines.length;i++){
+        var t=lines[i].replace(/\r$/,'').trim();
+        if(/^https:\/\//.test(t)){ target=t; break; }
+      }
+    }
+    launchUrl(target, url);
+  }, 15000);
+}
+for(var gi=0;gi<GH_OPEN_LINKS.length;gi++){
+  (function(pair){
+    var el=q(pair[0]), url=pair[1];
+    if(!el || !el.addEventListener) return;
+    el.addEventListener('click', function(){ openGithubMirror(url); });
+    el.addEventListener('keydown', function(e){ if(e&&(e.key==='Enter'||e.key===' ')){ if(e.preventDefault) e.preventDefault(); openGithubMirror(url); } });
+  })(GH_OPEN_LINKS[gi]);
 }
 if(dnCloseEl&&dnCloseEl.addEventListener) dnCloseEl.addEventListener('click', closeDonate);
 if(dnModalEl&&dnModalEl.addEventListener) dnModalEl.addEventListener('click', function(e){ if(e.target===dnModalEl) closeDonate(); });
@@ -1906,7 +1976,8 @@ function setTab(name){
   }
   try{ if(typeof location!=='undefined' && location.hash!=='#'+name) history.replaceState(null,'','#'+name); }catch(e){}
   if(name==='install'){
-    if(!Z_SCANNED){ Z_SCANNED=true; startScan(scanSelectedTiers()); }
+    // 默认进入模块仓库；本地扫描改为切到「本地安装」时才首次触发
+    setInstSub(false);
   } else if(name==='settings'){
     // 设置页使用已加载 status 数据渲染，无需额外 root 调用
     renderMirrorResults();
@@ -1919,7 +1990,9 @@ function setInstSub(local){
   if(instRepoTabEl) instRepoTabEl.setAttribute('aria-selected', local?'false':'true');
   if(instLocalEl) instLocalEl.hidden=!local;
   if(instRepoEl) instRepoEl.hidden=local;
-  if(!local){
+  if(local){
+    if(!Z_SCANNED){ Z_SCANNED=true; startScan(scanSelectedTiers()); }
+  } else {
     if(!R_REPO_STARTED){ R_REPO_STARTED=true; loadRepo(false); }
     // 再次进入仓库页时刷新列表，反映外部删除/安装 modules_update 后的真实已装/待重启状态
     else if(R.loaded && !R.loading && !R.busy){ loadRepo(false); }
@@ -2105,7 +2178,7 @@ function renderZipList(){
         '<input type="checkbox" class="zsel zgsel'+(partial?' partial':'')+'" data-gid="'+esc(g.id)+'"'+(allSel?' checked':'')+' aria-label="选择分组 '+esc(latest.name||g.id)+' 全部 '+g.rows.length+' 个包">'+
         '<button type="button" class="zip-group-toggle" data-grp-toggle="'+esc(g.id)+'" aria-expanded="'+(open?'true':'false')+'">'+
           '<div class="item-top"><div class="item-main"><div class="name">'+esc(latest.name||g.id)+'</div>'+
-          '<div class="id">'+esc(latest.id||g.id)+'</div></div>'+
+          '<div class="id">'+esc(latest.id||g.id)+'</div></div></div>'+
           '<div class="zip-sub">'+sum+'</div>'+
           '<div class="zip-sub"><span class="zip-path">'+esc(latest.path.split('/').pop()||'')+'</span> · 收起时展示最新版本'+(open?'':'（点击展开全部 '+g.rows.length+' 个版本）')+'</div>'+
         '</button>'+
@@ -2356,15 +2429,24 @@ function parseRepoTSV(text){
   for(var i=0;i<lines.length;i++){
     var line=lines[i].replace(/\r$/,''); if(!line) continue;
     var f=line.split('\t');
-    if(f.length>=10) arr.push({id:f[0], name:f[1], ver:f[2], authors:f[3], stars:f[4], upd:f[5], meta:f[6]==='1', summary:f[7], instV:f[8], instC:f[9], stagedV:f[10]||'', stagedC:f[11]||''});
+    if(f.length>=10) arr.push({id:f[0], name:f[1], ver:f[2], authors:f[3], stars:f[4], upd:f[5], meta:f[6]==='1', summary:f[7], instV:f[8], instC:f[9], stagedV:f[10]||'', stagedC:f[11]||'', src:f[12]||''});
   }
   return arr;
 }
+function repoSourceCounts(list){
+  var loc=0, off=0;
+  for(var i=0;i<(list||[]).length;i++){ var m=list[i]; if(!m) continue; if(m.src==='local') loc++; else off++; }
+  return {loc:loc, off:off};
+}
 function updateRepoMeta(){
   if(!repoMetaEl) return;
-  if(R.loading) { setText(repoMetaEl, '正在读取官方索引…'); return; }
-  if(R.loaded) setText(repoMetaEl, '官方索引 '+R.list.length+' 个模块 · 已缓存');
-  else setText(repoMetaEl, '官方仓库索引 · 尚未加载');
+  if(R.loading) { setText(repoMetaEl, '正在读取仓库索引…'); return; }
+  if(R.loaded){
+    var c=repoSourceCounts(R.list);
+    setText(repoMetaEl, '索引 '+R.list.length+' 个模块'+(c.loc?('（官方 '+c.off+' · 本地 '+c.loc+'）'):'')+' · 已缓存');
+    return;
+  }
+  setText(repoMetaEl, '模块仓库索引 · 尚未加载');
 }
 function loadRepo(refresh){
   if(R.loading||R.busy) return;
@@ -2377,7 +2459,7 @@ function loadRepo(refresh){
     }, 20000);
   }
   if(refresh){
-    if(repoMetaEl) setText(repoMetaEl, '正在刷新官方索引…');
+    if(repoMetaEl) setText(repoMetaEl, '正在刷新官方索引（本地索引即时生效）…');
     exec("'"+MU+"' repo refresh", function(r){
       if(r.errno!==0) toast('索引刷新失败，使用缓存', true);
       fetchList();
@@ -2399,21 +2481,25 @@ function repoStateText(m){
 }
 function renderRepoList(){
   if(!repoListEl) return;
-  if(R.loading){ setHTML(repoListEl, loadingHTML('正在读取 KernelSU 官方仓库索引…')); return; }
-  if(!R.loaded){ setHTML(repoListEl, emptyHTML('索引尚未就绪','点「刷新索引」拉取官方仓库列表。','')); return; }
+  if(R.loading){ setHTML(repoListEl, loadingHTML('正在读取模块仓库索引…')); return; }
+  if(!R.loaded){ setHTML(repoListEl, emptyHTML('索引尚未就绪','点「刷新索引」拉取官方仓库列表（本地索引需放入模块目录 repo-indexes/）。','')); return; }
   var list=repoFiltered(), html='';
   if(!list.length){ setHTML(repoListEl, emptyHTML('没有匹配的模块','换个名称、id 或作者再试。','')); return; }
   for(var i=0;i<list.length;i++){
     var m=list[i], stateTxt=repoStateText(m);
     var same=m.instV&&String(m.instV)===String(m.ver);
-    var tags=(m.meta?'<span class="tag">元模块</span> ':'')+(m.stagedV?'<span class="tag staged">待重启</span> ':'')+'<span class="tag">官方收录</span>';
+    var isLocal=(m.src==='local'), isOwn=(m.id===SELF_ID);
+    var tags=isLocal?('<span class="tag">'+(isOwn?'本模块':'本地索引')+'</span> '):(m.meta?'<span class="tag">元模块</span> ':'');
+    if(m.stagedV) tags+='<span class="tag staged">待重启</span> ';
+    if(!isLocal) tags+='<span class="tag">官方收录</span>';
     var actLabel=m.stagedV?'重新安装':(same?'重装':'安装');
+    var tail=isLocal?'本地索引 · repo-indexes':('★'+esc(m.stars||'0')+' · 更新于 '+esc(String(m.upd||'').slice(0,10)));
     html+='<article class="item">'+
       '<div class="item-top"><div class="item-main"><div class="name">'+esc(m.name||m.id)+'</div>'+
       '<div class="id">'+esc(m.id)+'</div></div></div>'+
       '<div class="zip-sub">作者 '+esc(m.authors||'—')+' · 版本 '+esc(m.ver||'—')+' · '+stateTxt+'</div>'+
       '<div class="zip-sub">'+esc(m.summary||'')+'</div>'+
-      '<div class="repo-actions">'+tags+'<span class="grow">★'+esc(m.stars||'0')+' · 更新于 '+esc(String(m.upd||'').slice(0,10))+'</span>'+
+      '<div class="repo-actions">'+tags+'<span class="grow">'+tail+'</span>'+
       '<button type="button" class="btn small primary" data-repo="'+esc(m.id)+'">'+esc(actLabel)+'</button></div></article>';
   }
   setHTML(repoListEl, html);
@@ -2425,9 +2511,10 @@ if(repoListEl&&repoListEl.addEventListener) repoListEl.addEventListener('click',
   if(!safeId(id)) return;
   if(busy||Z.scanning||Z.installing||Z.moving||Z.deleting||R.busy){ toast('另一个任务正在运行，请稍候',true); return; }
   var m=null; for(var i=0;i<R.list.length;i++) if(R.list[i].id===id){ m=R.list[i]; break; }
+  var isLocal=!!(m && m.src==='local'), isOwn=!!(m && m.id===SELF_ID);
   var html='<div class="mm"><b>'+esc(m?m.name:id)+'</b> <span class="id">'+esc(id)+'</span><br>'+
-    '官方版本 '+esc(m?m.ver:'—')+'<br>当前状态 '+(m?repoStateText(m):'未知')+'</div>'+
-    '<div class="mm">来源：modules.kernelsu.org 官方索引 → GitHub Release；确认后解析下载地址、走镜像竞速下载并由 KernelSU 安装。</div>'+
+    (isLocal?'仓库版本 ':'官方版本 ')+esc(m?m.ver:'—')+'<br>当前状态 '+(m?repoStateText(m):'未知')+'</div>'+
+    '<div class="mm">来源：'+(isLocal?'本地索引（repo-indexes'+(isOwn?' · 本模块':'')+'）→ zipUrl / updateJson → 镜像竞速下载并由 KernelSU 安装。':'modules.kernelsu.org 官方索引 → GitHub Release；确认后解析下载地址、走镜像竞速下载并由 KernelSU 安装。')+'</div>'+
     (m&&m.stagedV?'<div class="mm" style="color:var(--warn)">当前已有待重启版本，确认后会重新下载并替换该模块。</div>':'')+
     '<div class="mm">安装会覆盖当前已安装版本。</div>';
   openConfirm('确认安装官方仓库模块', html, (m&&(m.instV||m.stagedV))?'确认重装':'确认安装', function(){ startRepoInstall(id); });

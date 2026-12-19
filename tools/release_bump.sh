@@ -55,6 +55,22 @@ def bump_update_json(t):
     return t
 
 edit("update.json", bump_update_json)
+
+def bump_author_index(t):
+    out = []
+    for ln in t.splitlines(keepends=True):
+        if ln.startswith("adaptive_module_hub|"):
+            f = ln.rstrip("\n").split("|")
+            if len(f) >= 8:
+                f[2] = ver
+                f[3] = code
+                f[4] = (f[4].replace(f"Module-Updater-{oldver}.zip", f"Module-Updater-{ver}.zip")
+                        .replace(f"/releases/download/{oldver}/", f"/releases/download/{ver}/"))
+                ln = "|".join(f) + ("\n" if ln.endswith("\n") else "")
+        out.append(ln)
+    return "".join(out)
+
+edit("repo-indexes/author.conf", bump_author_index)
 edit("rust/src/cmd_hook.rs", lambda t: t.replace(
     f"[Module Updater] {oldver} 已热安装",
     f"[Module Updater] {ver} 已热安装"))

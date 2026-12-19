@@ -30,12 +30,12 @@ const ids = ['list','listInfo','num','heroTitle','heroSub','dot','check','update
  'mirrorConf','mirrorSaveConf','mirrorResetConf','mirrorMsg','bootSwitch','hookSwitch','noInputSwitch',
  'heroCard','listHead','scriptPanel','scriptTitle','scriptSub','scriptBadge','scriptDone','scriptEvents','scriptLog','scriptBack',
  'readmeModal','rmTitle','rmBody','rmClose','rebootFab','rebootLabel',
- 'aboutCard','supEntry','dnModal','dnClose','dnNoMore','dnSave','dnQrImg','dnMsg',
+ 'aboutCard','supEntry','repoEntry','aboutModDualwifi','aboutModChargeBoost','aboutModTailscaled','aboutModSelf','dnModal','dnClose','dnNoMore','dnSave','dnQrImg','dnMsg',
  'modePick','modeBtn','modeBtnText','modeMenu','selfBadge','headVer','headCode'];
 const els = {};
 ids.forEach(function (id) { els[id] = makeEl(id); });
 els.modal.hidden = true; els.logbox.hidden = true; els.doneBar.hidden = true; els.zipDone.hidden = true; els.repoDone.hidden = true;
-els.instBar.hidden = true; els.instLocal.hidden = false; els.instRepo.hidden = true; els.instLocalTab.attrs['aria-selected'] = 'true';
+els.instBar.hidden = true; els.instRepo.hidden = false; els.instLocal.hidden = true; els.instRepoTab.attrs['aria-selected'] = 'true'; els.instLocalTab.attrs['aria-selected'] = 'false';
 els.readmeModal.hidden = true; els.scriptPanel.hidden = true; els.scriptDone.hidden = true; els.scriptEvents.hidden = true; els.scriptLog.hidden = true; els.scriptBack.hidden = true; els.rebootFab.hidden = true; els.dnModal.hidden = true; els.dnNoMore.hidden = true; els.modeMenu.hidden = true; els.dnQrImg.setAttribute('data-src', 'img/donate.png');
 els.mode.options = [{ value: 'auto', textContent: '自动 · 全部镜像并发测速' }, { value: 'gh-proxy', textContent: '仅 gh-proxy' }, { value: 'fastgit', textContent: '仅 fastgit.cc' }];
 els.mode.value = 'auto';
@@ -97,7 +97,16 @@ function run() {
     if (cmd.indexOf('ModuleUpdater-donate.png') >= 0) return reply(0, '-rw-r--r-- 1 root root 177416 2026-12-19 06:00 /sdcard/Pictures/ModuleUpdater-donate.png\n');
     if (cmd.indexOf("' reboot-info") >= 0) return reply(0, 'REBOOT=soft\nDETECTED=1\nPENDING=1\n');
     if (cmd.indexOf("' reboot") >= 0) return reply(0, 'REBOOT=soft\n');
-    if (cmd.indexOf("' repo list") >= 0) return reply(0, 'demo_mod\t演示模块\tv2.0\tA,B\t42\t2026-12-18T00:00:00Z\t0\t一行简介\t1.0\t5\t1.1\t6\n');
+    if (cmd.indexOf("' mirrors open ") >= 0) {
+      if (cmd.indexOf('https://github.com/Analytical-CN/DualWifi') >= 0) return reply(0, 'https://gh-proxy.com/https://github.com/Analytical-CN/DualWifi\n');
+      return reply(0, 'https://xsadwsd.kdns.fr/https://github.com/Analytical-CN\n');
+    }
+    if (cmd.indexOf("' repo list") >= 0) return reply(0,
+      'dualwifi\t双频并联\tv1.47\tAnalytical_CN\t0\t2026-12-19\t0\t双 WiFi\t\t\t\t\tlocal\n' +
+      'charge_boost\tCharge Boost\tv1.0.0\tAnalytical_CN\t0\t2026-12-19\t0\t亮屏快充\t\t\t\t\tlocal\n' +
+      'tailscaled-next\tTailscaled Next\tbeta1001\tAnalytical_CN\t0\t2026-12-19\t0\tTailscale\t\t\t\t\tlocal\n' +
+      'demo_mod\t演示模块\tv2.0\tA,B\t42\t2026-12-18T00:00:00Z\t0\t一行简介\t1.0\t5\t1.1\t6\n' +
+      'adaptive_module_hub\tModule Updater\tbeta1003\tAnalytical_CN\t0\t2026-12-19\t0\t本模块简介\t\t\t\t\tlocal\n');
     if (cmd.indexOf("' repo resolve") >= 0) return reply(0, 'https://github.com/a/b/releases/download/v2.0/demo-v2.0.zip\n');
     if (cmd.indexOf("' zips-cancel") >= 0) return reply(0, '');
     if (cmd.indexOf("' zips-readme 1") >= 0) return reply(0, '# Module A\nREADME 正文内容');
@@ -137,6 +146,17 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert(HTML.indexOf('需要在管理器设置页开启「检查模块更新」') >= 0 && HTML.indexOf('管理器请求 updateJson 时额外触发上方模式') < 0, 'LSPosed Hook 小字应更新');
   assert(HTML.indexOf('id="aboutCard"') >= 0 && HTML.indexOf('img/lsp_icon.png') >= 0 && HTML.indexOf('img/donate.png') >= 0, '页尾关于卡与图标/二维码资源应就绪');
   assert(HTML.indexOf('class="about-item entry"') >= 0 && HTML.indexOf('class="entry-go"') >= 0, '支持开发入口应有明显入口样式');
+  assert(HTML.indexOf('id="repoEntry"') >= 0 && HTML.indexOf('github.com/Analytical-CN · 全部开源模块') >= 0 && HTML.indexOf('github.com/Analytical-CN/Module-Updater-Rust</span>') < 0, '关于卡应提供 GitHub 主页入口');
+  assert(HTML.indexOf('class="ag-t">模块推荐</div>') >= 0 && HTML.indexOf('id="aboutModDualwifi"') >= 0 && HTML.indexOf('id="aboutModChargeBoost"') >= 0 && HTML.indexOf('id="aboutModTailscaled"') >= 0 && HTML.indexOf('id="aboutModSelf"') >= 0, '关于卡应列出「模块推荐」入口');
+  assert(HTML.indexOf('class="about-item entry accent"') >= 0 && HTML.indexOf('.about-item.entry .entry-go{') >= 0 && HTML.indexOf('.about-item[role="link"]:active') >= 0 && HTML.indexOf('.about-item.entry{background:var(--primary-soft)') < 0, '关于卡可点条目应分层高亮：普通入口浅底描边+描边胶囊，仅支持开发保留主色强调');
+  // 同 id 分组卡片：zip-group-toggle 内嵌套 div 必须闭合，否则名称与信息列会被 flex 挤成竖排
+  {
+    const gi = HTML.indexOf('class="zip-group-toggle"');
+    const gEnd = HTML.indexOf("'</button>'+", gi);
+    const seg = gi >= 0 && gEnd > gi ? HTML.slice(gi, gEnd) : '';
+    const opens = (seg.match(/<div\b/g) || []).length, closes = (seg.match(/<\/div>/g) || []).length;
+    assert(opens > 0 && opens === closes, '分组卡片内 div 必须闭合：' + opens + '/' + closes);
+  }
   assert(HTML.indexOf('class="card mirror-card"') >= 0 && HTML.indexOf('class="mirror-head"') >= 0, '镜像模式色块应使用紧凑布局');
   assert(HTML.indexOf('.mode-pick{position:relative;flex:1 1 96px;width:auto') >= 0 && HTML.indexOf('.mirror-card select#mode{position:absolute') >= 0, '镜像下拉应改为自定义控件并随行自适应，避免原生弹层错位');
   const headPos = HTML.indexOf('class="mirror-head"');
@@ -167,10 +187,17 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   els.tabUpdate.click();
   await wait(30);
   assert(calls.length === nStart, '切页不应有根调用：' + calls.length);
-  // 进入安装页自动扫描
+  // 进入安装页默认模块仓库（加载列表、不自动扫描本机）；切「本地安装」才首次自动扫描
+  const nInst = calls.length;
   els.tabInstall.click();
+  await wait(80);
+  assert(calls.slice(nInst).some(c => c.indexOf("' repo list") >= 0), '进入安装页默认应加载模块仓库列表：' + calls.slice(nInst).join('|'));
+  assert(!calls.slice(nInst).some(c => c.indexOf('spawn scan-zips') >= 0), '默认进模块仓库不应自动启动本地扫描');
+  assert(els.instRepo.hidden === false && els.instLocal.hidden === true && els.instRepoTab.getAttribute('aria-selected') === 'true' && els.instLocalTab.getAttribute('aria-selected') === 'false', '安装页默认选中模块仓库');
+  assert(els.repoList.innerHTML.indexOf('双频并联') >= 0, '默认模块仓库应立即渲染列表：' + els.repoList.innerHTML.slice(0, 120));
+  els.instLocalTab.click();
   await wait(350);
-  assert(calls.some(c => c.indexOf('spawn scan-zips t1,t2 ') >= 0), '默认应发起 t1,t2 扫描：' + calls.join('|'));
+  assert(calls.some(c => c.indexOf('spawn scan-zips t1,t2 ') >= 0), '切到本地安装应发起 t1,t2 扫描：' + calls.join('|'));
   assert(els.zipList.innerHTML.indexOf('Module A') >= 0, '应渲染扫描结果');
   assert(els.zipList.innerHTML.indexOf('Mod1') < 0 && els.zipDone.hidden === true, '安装完成横幅初始隐藏');
   // README 入口：存在 readme.md 的行显示按钮，点击读取并在弹窗展示；不触发勾选
@@ -255,9 +282,17 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const n1 = calls.length;
   els.instRepoTab.click();
   await wait(150);
-  assert(calls.slice(n1).some(c => c.indexOf("' repo list") >= 0), '首次进仓库应拉列表');
+  assert(calls.slice(n1).some(c => c.indexOf("' repo list") >= 0), '再次进仓库应拉列表');
   assert(els.repoList.innerHTML.indexOf('演示模块') >= 0, '仓库列表渲染');
   assert(els.repoList.innerHTML.indexOf('已装 1.0') >= 0 && els.repoList.innerHTML.indexOf('待重启 1.1') >= 0, '仓库列表应显示已装与待重启');
+  assert(els.repoList.innerHTML.indexOf('本模块') >= 0 && els.repoList.innerHTML.indexOf('本地索引 · repo-indexes') >= 0, '仓库列表应显示本地索引（本模块）条目：' + els.repoList.innerHTML);
+  assert(els.repoList.innerHTML.indexOf('双频并联') >= 0 && els.repoList.innerHTML.indexOf('Charge Boost') >= 0 && els.repoList.innerHTML.indexOf('Tailscaled Next') >= 0 && els.repoList.innerHTML.indexOf('>本地索引</span>') >= 0, '仓库列表应显示本地索引其它模块：' + els.repoList.innerHTML);
+  assert(els.repoMeta.textContent.indexOf('索引 5 个模块（官方 1 · 本地 4）') >= 0, '仓库计数文案应区分官方/本地索引：' + els.repoMeta.textContent);
+  {
+    const ht = els.repoList.innerHTML;
+    const posDw = ht.indexOf('双频并联'), posDemo = ht.indexOf('演示模块'), posSelf = ht.indexOf('Module Updater');
+    assert(posDw >= 0 && posDemo > posDw && posSelf > posDemo, '仓库列表应保持后端顺序：本地索引在前、官方居中、本模块自身置末：' + [posDw, posDemo, posSelf].join('/'));
+  }
   const n2 = calls.length;
   els.repoSearch.value = 'xyz无'; els.repoSearch.dispatch('input', {});
   await wait(140);
@@ -312,6 +347,18 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await wait(40);
   assert(calls.some(c => c.indexOf("' no-interactive set 1") >= 0), '无交互安装开关应调用 no-interactive set 1');
   assert(els.noInputSwitch.getAttribute('aria-checked') === 'true', '无交互安装开启后 aria-checked=true');
+  // 关于 / GitHub 入口 → 先启动镜像选择算法（mirrors open），再按结果打开对应镜像站
+  const nOpen = calls.length;
+  els.repoEntry.click();
+  await wait(80);
+  assert(calls.slice(nOpen).some(c => c.indexOf("' mirrors open 'https://github.com/Analytical-CN'") >= 0), 'GitHub 主页入口应先启动镜像选择算法：' + calls.slice(nOpen).join('|'));
+  assert(calls.slice(nOpen).some(c => c.indexOf('am start') >= 0 && c.indexOf('android.intent.action.VIEW') >= 0 && c.indexOf(" -d 'https://xsadwsd.kdns.fr/https://github.com/Analytical-CN'") >= 0), '应按算法结果进入对应 GitHub 镜像站：' + calls.slice(nOpen).join('|'));
+  // 我的模块列表：点击模块 → 镜像选择 → 打开该模块仓库的镜像地址
+  const nMod = calls.length;
+  els.aboutModDualwifi.click();
+  await wait(80);
+  assert(calls.slice(nMod).some(c => c.indexOf("' mirrors open 'https://github.com/Analytical-CN/DualWifi'") >= 0), '点击我的模块应启动镜像选择：' + calls.slice(nMod).join('|'));
+  assert(calls.slice(nMod).some(c => c.indexOf('am start') >= 0 && c.indexOf(" -d 'https://gh-proxy.com/https://github.com/Analytical-CN/DualWifi'") >= 0), '应按镜像结果打开模块仓库：' + calls.slice(nMod).join('|'));
   // 关于 / 支持开发：独立弹层展示原捐赠二维码并支持保存到相册
   els.supEntry.click();
   assert(els.dnModal.hidden === false && els.dnQrImg.src === 'img/donate.png', '点击支持开发应展示捐赠二维码弹层：' + els.dnQrImg.src);

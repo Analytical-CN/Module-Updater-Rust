@@ -29,7 +29,7 @@ const ids = ['list','listInfo','num','heroTitle','heroSub','dot','check','update
 const els = {};
 ids.forEach(function (id) { els[id] = makeEl(id); });
 els.modal.hidden = true; els.logbox.hidden = true; els.doneBar.hidden = true; els.zipDone.hidden = true; els.repoDone.hidden = true;
-els.instBar.hidden = true; els.instLocal.hidden = false; els.instRepo.hidden = true;
+els.instBar.hidden = true; els.instRepo.hidden = false; els.instLocal.hidden = true; els.instRepoTab.attrs['aria-selected'] = 'true'; els.instLocalTab.attrs['aria-selected'] = 'false';
 els.optSeg.querySelectorAll = function () { return []; };
 
 const STATUS = 'MODE=auto\nOPT=0\nBOOTCHECK=0\nphase=done\ndone=1\ntotal=1\nupd=0\nerr=0\ninst=0\nfail=0\nstg=0\nts=' + Math.floor(Date.now() / 1000) + '\nMIRRORS\ndirect\t{URL}\t3\nMODS\n';
@@ -42,6 +42,7 @@ window.ksu = { exec: function (cmd, _o, cbName) {
     setTimeout(function () { if (typeof window[cbName] === 'function') window[cbName](no, out || '', err || ''); }, 0);
   }
   if (cmd.indexOf("' status") >= 0) return reply(0, STATUS);
+  if (cmd.indexOf("' repo list") >= 0) return reply(0, '');
   if (cmd.indexOf('spawn scan-zips') >= 0) { phase = 'scan'; pollCount = 0; return reply(0, 'SPAWNED\n'); }
   if (cmd.indexOf("' poll") >= 0) {
     pollCount++;
@@ -65,6 +66,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 (async function () {
   await wait(60);
   els.tabInstall.click();
+  await wait(40);
+  els.instLocalTab.click();
   await wait(360);
   let html = els.zipList.innerHTML;
   assert(html.indexOf('Mod A') >= 0 && html.indexOf('共 2 个包') >= 0, '同名组应显示分组头：' + html.slice(0, 200));

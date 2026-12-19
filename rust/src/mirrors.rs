@@ -288,3 +288,57 @@ pub fn test_entries(curl: &Path, entries: &[String]) -> Vec<String> {
     }
     lines
 }
+
+/// 打开 GitHub 页面时选择最快镜像：按当前镜像模式并发 GET 探活（2xx/3xx 有效），
+/// 返回最先有效响应的 (镜像名, 展开地址)；全部失败返回 None（调用方回退原地址）。
+/// 仅单条 direct 模式零请求直接返回原地址。
+pub fn pick_open_url(curl: &Path, url: &str, entries: &[String]) -> Option<(String, String)> {
+    if entries.len() == 1 {
+        let (name, tpl, _) = parse_entry(&entries[0]);
+        if name == "direct" && tpl == "{URL}" {
+            return Some((name, url.to_string()));
+        }
+    }
+    let (tx, rx) = std::sync::mpsc::channel::<(String, String)>();
+    let mut spawned = 0usize;
+    for ent in entries {
+        let (name, tpl, timeout) = parse_entry(ent);
+        if name.is_empty() {
+            continue;
+        }
+        let target = expand(&tpl, url);
+        let tx = tx.clone();
+        let curl = curl.to_path_buf();
+        spawned += 1;
+        crate::util::spawn_small(move || {
+            let out = std::process::Command::new(&curl)
+                .arg("-4")
+                .arg("-sS")
+                .arg("-L")
+                .arg("-m")
+                .arg(timeout.clamp(2, 8).to_string())
+                .arg("-o")
+                .arg("/dev/null")
+                .arg("-w")
+                .arg("%{http_code}")
+                .arg(&target)
+                .stdin(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .output();
+            if let Ok(o) = out {
+                if o.status.success() {
+                    let code = String::from_utf8_lossy(&o.stdout);
+                    let code = code.trim();
+                    if code.starts_with('2') || code.starts_with('3') {
+                        let _ = tx.send((name.clone(), target.clone()));
+                    }
+                }
+            }
+        });
+    }
+    drop(tx);
+    if spawned == 0 {
+        return None;
+    }
+    rx.recv().ok()
+}
