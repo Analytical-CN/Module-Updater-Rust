@@ -457,3 +457,137 @@ mod tests {
         assert!(inflate_raw(&stored, 1).is_none());
     }
 }
+/// 校验下载到的模块安装包：ZIP 中央目录/本地头结构完整、根目录 module.prop 存在且可解压，
+/// 且包内 id 与清单一致、versionCode（数字）与清单一致。用于自动更新下载后的安装前校验。
+pub fn validate_module_zip(path: &Path, expect_id: &str, expect_code: &str) -> Result<(), String> {
+    let mut f = File::open(path).map_err(|_| "无法打开安装包".to_string())?;
+    let len = f
+        .metadata()
+        .map_err(|_| "无法读取安装包信息".to_string())?
+        .len();
+    if len < 22 {
+        return Err("安装包过小，不是有效 ZIP".into());
+    }
+    let tail_len = std::cmp::min(len, 65536 + 22) as usize;
+    let tail = read_at(&mut f, len - tail_len as u64, tail_len).ok_or("无法读取 ZIP 目录尾部")?;
+    let mut eocd: Option<usize> = None;
+    let mut i = tail.len().saturating_sub(22);
+    loop {
+        if tail[i..i + 4] == EOCD_SIG {
+            let clen = u16le(&tail, i + 20) as usize;
+            if i + 22 + clen == tail.len() {
+                eocd = Some(i);
+                break;
+            }
+        }
+        if i == 0 {
+            break;
+        }
+        i -= 1;
+    }
+    let e = &tail[eocd.ok_or("未找到 ZIP 目录结束标记")?..];
+    if u16le(e, 4) != 0 || u16le(e, 6) != 0 {
+        return Err("不支持分卷 ZIP".into());
+    }
+    let total = u16le(e, 10) as usize;
+    let cd_size = u32le(e, 12);
+    let cd_off = u32le(e, 16);
+    if total == 0 || total == 0xffff || cd_size == 0xffff_ffff || cd_off == 0xffff_ffff {
+        return Err("ZIP 为空或使用了不支持的 ZIP64".into());
+    }
+    if total > MAX_ENTRIES || cd_size > MAX_CD {
+        return Err("ZIP 条目数量或目录过大".into());
+    }
+    let cd_off = cd_off as u64;
+    if cd_off.checked_add(cd_size as u64).is_none_or(|v| v > len) {
+        return Err("ZIP 中央目录越界".into());
+    }
+    let cd = read_at(&mut f, cd_off, cd_size as usize).ok_or("无法读取 ZIP 中央目录")?;
+    let mut p = 0usize;
+    let mut has_prop = false;
+    for _ in 0..total {
+        if p + 46 > cd.len() || cd[p..p + 4] != CD_SIG {
+            return Err("ZIP 中央目录损坏".into());
+        }
+        let flags = u16le(&cd, p + 8);
+        let method = u16le(&cd, p + 10);
+        let csize = u32le(&cd, p + 20) as u64;
+        let usize_ = u32le(&cd, p + 24) as u64;
+        let nlen = u16le(&cd, p + 28) as usize;
+        let elen = u16le(&cd, p + 30) as usize;
+        let clen = u16le(&cd, p + 32) as usize;
+        let loff = u32le(&cd, p + 42) as u64;
+        let next = p
+            .checked_add(46 + nlen + elen + clen)
+            .ok_or("ZIP 中央目录长度溢出")?;
+        if next > cd.len() {
+            return Err("ZIP 中央目录条目越界".into());
+        }
+        if flags & 1 != 0 {
+            return Err("ZIP 含加密条目".into());
+        }
+        if !(method == 0 || method == 8) {
+            return Err("ZIP 使用了不支持的压缩方式".into());
+        }
+        if csize == 0xffff_ffff || usize_ == 0xffff_ffff || loff == 0xffff_ffff {
+            return Err("ZIP64 条目不受支持".into());
+        }
+        if loff.checked_add(30).is_none_or(|v| v > len) {
+            return Err("ZIP 条目本地头越界".into());
+        }
+        let lh = read_at(&mut f, loff, 30).ok_or("无法读取 ZIP 本地头")?;
+        if lh[..4] != LOCAL_SIG {
+            return Err("ZIP 条目本地头损坏".into());
+        }
+        let lnlen = u16le(&lh, 26) as u64;
+        let lelen = u16le(&lh, 28) as u64;
+        let data_off = loff
+            .checked_add(30)
+            .and_then(|v| v.checked_add(lnlen))
+            .and_then(|v| v.checked_add(lelen))
+            .ok_or("ZIP 条目数据偏移溢出")?;
+        if data_off.checked_add(csize).is_none_or(|v| v > len) {
+            return Err("ZIP 条目数据越界（可能下载不完整）".into());
+        }
+        let name = &cd[p + 46..p + 46 + nlen];
+        if name == b"module.prop" {
+            has_prop = true;
+        }
+        p = next;
+    }
+    if p != cd.len() {
+        return Err("ZIP 中央目录尾部有残留数据".into());
+    }
+    if !has_prop {
+        return Err("安装包缺少根目录 module.prop".into());
+    }
+    let prop_text = read_module_prop(path).ok_or("无法解压根目录 module.prop")?;
+    let pr = crate::manifest::parse_prop_text(&prop_text);
+    if pr.id != expect_id {
+        return Err(format!(
+            "模块 id 不匹配（包内 {}，期望 {}）",
+            if pr.id.is_empty() {
+                "空"
+            } else {
+                pr.id.as_str()
+            },
+            expect_id
+        ));
+    }
+    if !expect_code.is_empty() && expect_code != "-" {
+        let ec = crate::util::digits_or_zero(expect_code);
+        let pc = crate::util::digits_or_zero(&pr.version_code);
+        if ec > 0 && pc != ec {
+            return Err(format!(
+                "versionCode 不匹配（包内 {}，期望 {}）",
+                if pr.version_code.is_empty() {
+                    "空"
+                } else {
+                    pr.version_code.as_str()
+                },
+                expect_code
+            ));
+        }
+    }
+    Ok(())
+}

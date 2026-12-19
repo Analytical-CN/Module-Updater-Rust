@@ -29,6 +29,17 @@ mkmod mod_staged StagedMod 1.0 5 'https://raw.githubusercontent.com/test/mod_sta
 mkmod mod_slow SlowMod 1.0 1 'https://github.com/test/mod_slow/update.json'
 mkmod mod_plain PlainMod 1.0 10 ''
 : > "$SIM/modules/mod_staged/update"
+# 合法 ZIP 夹具（更新下载会校验 ZIP 结构与 module.prop 的 id/versionCode）
+mkdir -p "$SIM/fixtures"
+python3 - "$SIM/fixtures" <<'PYZ'
+import os, sys, zipfile
+d = sys.argv[1]
+for mid, ver, code in [("mod_new", "2.0", 20), ("mod_staged", "2.0", 9), ("mod_slow", "3.0", 30)]:
+    with zipfile.ZipFile(os.path.join(d, mid + ".zip"), "w") as z:
+        z.writestr("module.prop", f"id={mid}\nname={mid}\nversion={ver}\nversionCode={code}\n")
+PYZ
+SIM_FIX="$SIM/fixtures"
+export SIM_FIX
 
 cat > "$SIM/bin/curl" <<'EOF'
 #!/bin/sh
@@ -46,6 +57,18 @@ case "$url" in
     https://github.com/test/mod_slow*)
         sleep 2
         [ "$hasw" = 1 ] && printf '200 2.000000\n'
+        exit 0
+        ;;
+    *mod_new.zip*)
+        cp "$SIM_FIX/mod_new.zip" "$out"
+        exit 0
+        ;;
+    *staged.zip*)
+        cp "$SIM_FIX/mod_staged.zip" "$out"
+        exit 0
+        ;;
+    *slow.zip*)
+        cp "$SIM_FIX/mod_slow.zip" "$out"
         exit 0
         ;;
     *.zip)
@@ -110,3 +133,7 @@ echo "== state after update =="
 cat "$MU_STATE"
 echo "== result cache exists? =="
 [ -e "$MU_RESULT" ] && echo "yes(unexpected)" || echo "no(expected)"
+grep -q '^INSTALL	mod_new	OK$' "$SIM/update.out" || { echo "FAIL sim update did not install mod_new: $(cat "$SIM/update.out")"; exit 1; }
+grep -q '^INSTALL	mod_staged	OK$' "$SIM/update.out" || { echo "FAIL sim update did not install mod_staged"; exit 1; }
+grep -q '^INSTALL	mod_slow	OK$' "$SIM/update.out" || { echo "FAIL sim update did not install mod_slow"; exit 1; }
+echo PASS_SIM_UPDATE

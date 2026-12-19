@@ -11,17 +11,26 @@ printf 'auto\n' > "$T/root/mirror.mode"
 cp "$WS/module.prop" "$T/modules/adaptive_module_hub/module.prop"
 printf 'id=mod_a\nname=ModA\nversion=1.0\nversionCode=10\nupdateJson=https://raw.githubusercontent.com/test/mod_a/update.json\n' > "$T/modules/mod_a/module.prop"
 
+python3 - "$T" <<'PYZ'
+import os, sys, zipfile
+d = sys.argv[1]
+for mid, ver, code in [("adaptive_module_hub", "beta9999", 9999), ("mod_a", "2.0", 20)]:
+    with zipfile.ZipFile(os.path.join(d, mid + ".zip"), "w") as z:
+        z.writestr("module.prop", f"id={mid}\nname={mid}\nversion={ver}\nversionCode={code}\n")
+PYZ
+export T_FIX="$T" MU_RETRY_DELAY_MS=50 MU_DL_RETRY_DELAY_MS=50
 cat > "$T/bin/curl" <<'CURL'
 #!/bin/sh
 out=''; url=''; hasw=0
 while [ $# -gt 0 ]; do
-  case "$1" in -o) out=$2; shift 2;; -w) hasw=1; shift 2;; -m|-r) shift 2;; *) url=$1; shift;; esac
+  case "$1" in -o) out=$2; shift 2;; -w) hasw=1; shift 2;; -m|-r|--connect-timeout|--speed-limit|--speed-time) shift 2;; -4|-fLsS|-sS|-L|-I|-f) shift;; *) url=$1; shift;; esac
 done
 case "$url" in
   *Module-Updater-Rust/main/update.json*)
     printf '{"version":"beta9999","versionCode":9999,"zipUrl":"https://raw.githubusercontent.com/Analytical-CN/Module-Updater-Rust/main/self.zip"}' > "$out" ;;
+  *mod_a.zip*) cp "$T_FIX/mod_a.zip" "$out" ;;
+  *self.zip*) cp "$T_FIX/adaptive_module_hub.zip" "$out" ;;
   *mod_a*) printf '{"version":"2.0","versionCode":20,"zipUrl":"https://raw.githubusercontent.com/test/mod_a.zip"}' > "$out" ;;
-  *.zip) printf 'PK\003\004fake' > "$out" ;;
   *) printf '{"version":"0","versionCode":0}' > "$out" ;;
 esac
 [ "$hasw" = 1 ] && printf '200 0.010000\n'

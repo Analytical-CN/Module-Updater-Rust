@@ -316,7 +316,7 @@ pub fn cmd_hotinstall(ctx: &mut Ctx) -> i32 {
             let _ = run_hook_ctl(ctx, "uninstall");
         }
     }
-    println!("[Module Updater] beta1002 已热安装，无需重启。");
+    println!("[Module Updater] beta1003 已热安装，无需重启。");
     0
 }
 
@@ -483,6 +483,7 @@ fn net_probe(curl: &Path) -> bool {
         "https://raw.githubusercontent.com/github/gitignore/main/Global/macOS.gitignore",
     );
     Command::new(curl)
+        .arg("-4")
         .arg("-fsS")
         .arg("-m")
         .arg("3")

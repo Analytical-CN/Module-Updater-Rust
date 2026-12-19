@@ -371,7 +371,7 @@ pub fn result_cache(paths: &Paths) {
         if row.id.is_empty() {
             continue;
         }
-        buf.push_str(&row.line8());
+        buf.push_str(&row.line());
         buf.push('\n');
     }
     let tmp = format!("{}.{}", paths.result_file.display(), std::process::id());
@@ -420,7 +420,7 @@ fn scan_all(paths: Paths, mods: Vec<ModEntry>, entries: Vec<String>, prefetch: b
                 let row = Row::from_line(line);
                 if row.status == "update" && row.zipurl != "-" {
                     let tpl = mirrors::mirror_tpl(&entries, &row.mirror);
-                    fetch::download(&paths.curl, &tmp_dir, &row.id, &row.zipurl, tpl);
+                    fetch::download(&paths.curl, &tmp_dir, &row.id, &row.zipurl, tpl, &entries);
                 }
             }
         }));

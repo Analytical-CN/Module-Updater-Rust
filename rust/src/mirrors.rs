@@ -5,20 +5,20 @@ use std::path::Path;
 use crate::options::config_get;
 use crate::util::{first_line, read_text, split_lines, strip_one_cr};
 
-pub const DEFAULT_MIRRORS: &str = "direct|{URL}|3 gh-proxy|https://gh-proxy.com/{URL}|3 fastgit|https://fastgit.cc/{URL}|3 xsadwsd|https://xsadwsd.kdns.fr/{URL}|3 imciel|https://ghproxy.imciel.com/{URL}|3 ednovas|https://github.ednovas.xyz/{URL}|3";
+pub const DEFAULT_MIRRORS: &str = "direct|{URL}|3 gh-proxy|https://gh-proxy.com/{URL}|3 fastgit|https://fastgit.cc/{URL}|3 xsadwsd|https://xsadwsd.kdns.fr/{URL}|3 imciel|https://ghproxy.imciel.com/{URL}|3 gh-proxy-org|https://gh-proxy.org/{URL}|3";
 
 pub const DEFAULT_CONF: &str = "# Module Updater 镜像表  ——  格式：名称|URL模板|超时秒
 # {URL} 会被替换成模块 updateJson / zipUrl 的原始地址。
 # 只有 GitHub / GitHubusercontent 地址才会走下面的代理镜像；其他地址固定直连。
 # 用户可在 WebUI 里切换模式（auto / direct / 单个镜像），结果写到 mirror.mode。
-# 默认代理于 2026-12 实测可用（gh-proxy / fastgit / xsadwsd / imciel / ednovas）；
+# 默认代理于 2026-12 实测可用（gh-proxy / gh-proxy-org / fastgit / xsadwsd / imciel）；
 # 可在 WebUI 自定义或恢复默认。
 direct|{URL}|3
 gh-proxy|https://gh-proxy.com/{URL}|3
 fastgit|https://fastgit.cc/{URL}|3
 xsadwsd|https://xsadwsd.kdns.fr/{URL}|3
 imciel|https://ghproxy.imciel.com/{URL}|3
-ednovas|https://github.ednovas.xyz/{URL}|3
+gh-proxy-org|https://gh-proxy.org/{URL}|3
 ";
 
 /// 镜像测试探针：固定到 gitignore 仓库提交的 raw 小文件（内容稳定，用于校验代理返回的是真实内容而非 200 错误页）。
@@ -231,6 +231,7 @@ pub fn test_entries(curl: &Path, entries: &[String]) -> Vec<String> {
             crate::util::spawn_small(move || {
                 let t0 = std::time::Instant::now();
                 let out = std::process::Command::new(&curl)
+                    .arg("-4")
                     .arg("-sS")
                     .arg("-L")
                     .arg("-m")

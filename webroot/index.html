@@ -486,7 +486,7 @@
       <span class="self-badge idle" id="selfBadge" role="status" aria-live="polite">未检测</span>
     </div>
     <div class="head-meta">
-      <span class="hm-item"><span class="hm-k">版本</span><b class="hm-v" id="headVer">beta1002</b><span class="hm-code" id="headCode">(1002)</span></span>
+      <span class="hm-item"><span class="hm-k">版本</span><b class="hm-v" id="headVer">beta1003</b><span class="hm-code" id="headCode">(1002)</span></span>
       <span class="hm-sep" aria-hidden="true"></span>
       <span class="hm-item"><span class="hm-k">作者</span><b class="hm-v">Analytical_CN</b></span>
     </div>
@@ -611,7 +611,7 @@
             <option value="fastgit">仅 fastgit.cc</option>
             <option value="xsadwsd">仅 xsadwsd.kdns.fr</option>
             <option value="imciel">仅 ghproxy.imciel.com</option>
-            <option value="ednovas">仅 github.ednovas.xyz</option>
+            <option value="gh-proxy-org">仅 gh-proxy.org</option>
           </select>
           <button type="button" class="mode-btn" id="modeBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="modeMenu">
             <span id="modeBtnText">自动 · 全部镜像并发测速</span>
@@ -689,7 +689,7 @@
       <div class="about-hero">
         <div class="about-logo"><img src="img/lsp_icon.png" alt="Module Updater LSPosed 模块图标" loading="lazy" decoding="async"></div>
         <div class="about-title">Module Updater</div>
-        <div class="about-ver">beta1002 · Analytical_CN</div>
+        <div class="about-ver">beta1003 · Analytical_CN</div>
         <div class="about-tag">KernelSU 模块中心 · 更新 / 安装 / 扫描 / 镜像 / Hook</div>
       </div>
       <div class="about-group">
@@ -789,7 +789,7 @@ var listEl=$('#list'), infoEl=$('#listInfo'), numEl=$('#num'), titleEl=$('#heroT
 
 var busy=false, pollGen=0, pollTimer=0, seq=0, pollPaused=false;
 var jobSeq=0, jobToken='', jobHandler=null, pollMode='';
-var lastMods=[];
+var lastMods=[], checkFresh=false;
 var view={phase:'', done:0, total:0, upd:0, err:0, inst:0, fail:0, stg:0, ts:0};
 var S={active:false, running:false, kind:'', title:'', t0:0, logs:[], events:[]};
 var chgMap={}, mirrorsArr=[], bootCheckOn=false, lspHookOn=false, noInterOn=false, curTab='update';
@@ -929,6 +929,16 @@ function parseOutLogs(text){
   }
   return logs;
 }
+function parsePipelineProgress(text){
+  var lines=String(text||'').split('\n'), scan=null, dl={done:0,ok:0,fail:0}, inst={done:0,ok:0,fail:0};
+  for(var i=0;i<lines.length;i++){
+    var f=lines[i].replace(/\r$/,'').split('\t');
+    if(f[0]==='SCAN' && f.length>=4) scan={total:n(f[1]), upd:n(f[2]), err:n(f[3])};
+    else if(f[0]==='DL' && f.length>=3){ dl.done++; if(f[2]==='OK') dl.ok++; else dl.fail++; }
+    else if(f[0]==='INSTALL' && f.length>=3 && f[2]!=='START'){ inst.done++; if(f[2]==='OK') inst.ok++; else inst.fail++; }
+  }
+  return {scan:scan, dl:dl, inst:inst};
+}
 function setScriptLog(text){
   if(!scriptLogEl) return;
   var t=String(text||'');
@@ -1027,12 +1037,24 @@ function openScriptView(title, sub){
   setTab('update');
 }
 function updateScriptSub(txt){ if(S.active&&S.running&&txt) setText(scriptSubEl, txt); }
+function parseUpdateEvents(out){
+  var lines=String(out||'').split('\n'), ev=[], seen={};
+  for(var i=0;i<lines.length;i++){
+    var f=lines[i].replace(/\r$/,'').split('\t');
+    if(f[0]==='DL' && f.length>=3 && !seen['D'+f[1]+f[2]]){
+      seen['D'+f[1]+f[2]]=1; ev.push([f[1], f[2]==='OK', f[2]==='OK'?'下载完成':'下载失败']);
+    } else if(f[0]==='INSTALL' && f.length>=3 && f[2]!=='START' && !seen['I'+f[1]+f[2]]){
+      seen['I'+f[1]+f[2]]=1; ev.push([f[1], f[2]==='OK', f[2]==='OK'?'安装成功':'安装失败']);
+    }
+  }
+  return ev;
+}
 function updateScriptFromOut(out){
   if(!S.active) return;
   var logs=parseOutLogs(out);
-  if(!logs.length) return;
-  S.logs=logs;
-  setScriptLog(logs.slice(-220).join('\n'));
+  if(logs.length){ S.logs=logs; setScriptLog(logs.slice(-220).join('\n')); }
+  var ev=parseUpdateEvents(out);
+  if(ev.length){ S.events=ev; renderScriptEvents(ev); }
 }
 function finishScriptView(summary, kind, events, logs, ms){
   S.running=false;
@@ -1085,6 +1107,7 @@ function tabMod(f){
           rver:f[4]||'', rcode:f[5]||'', mirror:f[6]||'', st:f[7]||''};
 }
 function selfStatusView(){
+  if(S && S.active && S.running && S.kind==='update') return {txt:'更新中…', cls:'warn', why:'正在扫描/下载并更新模块'};
   if(view.phase==='checking' || view.phase==='scanning') return {txt:'检测中…', cls:'warn', why:'正在检测本模块更新'};
   if(view.phase==='updating') return {txt:'更新中…', cls:'warn', why:'正在更新模块'};
   var info=selfInfo;
@@ -1218,8 +1241,13 @@ function why(st){
 }
 
 function renderMods(mods, streaming){
-  var others=[], mi;
-  for(mi=0; mods && mi<mods.length; mi++){ if(mods[mi] && mods[mi].id!==SELF_ID) others.push(mods[mi]); }
+  var others=[], mi, seenIdx={};
+  for(mi=0; mods && mi<mods.length; mi++){
+    var mm=mods[mi];
+    if(!mm || mm.id===SELF_ID) continue;
+    if(seenIdx[mm.id]!=null){ others[seenIdx[mm.id]]=mm; }
+    else { seenIdx[mm.id]=others.length; others.push(mm); }
+  }
   mods=others;
   if(!mods.length){
     setText(infoEl,'');
@@ -1312,7 +1340,7 @@ function activePhase(p){ return p==='checking'||p==='scanning'||p==='updating'; 
 
 function startJobPoll(token){
   stopPoll();
-  var gen=++pollGen, quiet=0, lastKey='';
+  var gen=++pollGen, quiet=0, lastKey='', misses=0;
   function next(){ if(gen!==pollGen) return; pollTimer=setTimeout(tick, pollDelay(quiet)); }
   function tick(){
     if(gen!==pollGen || pollPaused) return;
@@ -1320,6 +1348,21 @@ function startJobPoll(token){
       if(gen!==pollGen || pollPaused) return;
       if(r.errno!==0){ quiet=3; next(); return; }
       var p=parsePoll(r.stdout||'');
+      /* 后台任务文件被新任务覆盖/清理或进程已丢失：不要把 UI 永远锁在“检测中/进行中” */
+      if(p.job==='none'){
+        if(++misses>=2){
+          stopPoll();
+          var lostMsg='任务状态已丢失或已被其它操作取代，已刷新当前状态';
+          var h=jobHandler; jobHandler=null;
+          busy=false;
+          if(h) h(-2, 'LOG\t'+lostMsg+'\n');
+          toast(lostMsg, true);
+          loadStatus();
+          return;
+        }
+        next(); return;
+      }
+      misses=0;
       var key=[p.st.phase||'', p.st.done||'', p.st.upd||'', p.st.inst||'', p.st.fail||'',
         p.st.stg||'', p.mods.length, p.job].join('|');
       /* 任务刚启动时状态文件可能还是上一次的 done，别拿旧状态覆盖本地 checking */
@@ -1330,8 +1373,19 @@ function startJobPoll(token){
         else { var live=parseOutLogs(p.out); if(live.length) setLogs(live.slice(-12)); }
       }
       if(S.active && S.kind==='update' && p.st){
-        if(p.st.phase==='updating') updateScriptSub('正在更新安装：已安装 '+n(p.st.inst)+'/'+n(p.st.total)+' 个模块'+(n(p.st.fail)?' · 失败 '+n(p.st.fail):''));
-        else if(p.st.phase==='checking') updateScriptSub('正在扫描/下载：已完成 '+n(p.st.done)+'/'+(p.st.total||'?')+' 个模块');
+        var pprog=parsePipelineProgress(p.out||'');
+        if(p.st.phase==='updating'){
+          var totUpd=pprog.scan?pprog.scan.upd:n(p.st.upd);
+          var sub='正在更新：已安装 '+n(p.st.inst)+'/'+totUpd;
+          if(pprog.dl.done) sub+=' · 下载完成 '+pprog.dl.ok+(pprog.dl.fail?('（失败 '+pprog.dl.fail+'）'):'');
+          if(n(p.st.fail)) sub+=' · 安装失败 '+n(p.st.fail);
+          updateScriptSub(sub);
+        } else if(p.st.phase==='checking'){
+          var sub='正在扫描/下载：已完成 '+n(p.st.done)+'/'+(p.st.total||'?')+' 个模块';
+          if(pprog.dl.done) sub+=' · 下载完成 '+pprog.dl.ok+(pprog.dl.fail?('（失败 '+pprog.dl.fail+'）'):'');
+          if(pprog.inst.done) sub+=' · 已安装 '+pprog.inst.ok;
+          updateScriptSub(sub);
+        }
       }
       if(p.job==='done'){
         stopPoll();
@@ -1413,6 +1467,7 @@ function loadStatus(){
       toast('读取状态失败', true);
       return;
     }
+    checkFresh=false;
     var lines=(r.stdout||'').split('\n'), kvs={}, mods=[], mirrors=[], chg={}, sec='kv', selfRow=null;
     for(var i=0;i<lines.length;i++){
       var line=lines[i].replace(/\r$/,'');
@@ -1537,9 +1592,16 @@ function runCheck(flags){
     if(r.stderr) logs.push('[stderr] '+r.stderr.replace(/\s+$/,''));
     if(r.errno!==0) logs.push('[exit '+r.errno+']');
     setLogs(logs);
+    if(r.errno===-2){
+      busy=false; paint();
+      if(mods.length) renderMods(mods); else renderMods(lastMods);
+      toast('任务状态已丢失或已被其它操作取代，已刷新当前状态', true);
+      return;
+    }
     if(meta){
       view.phase='done'; view.done=meta.done; view.total=meta.total;
       view.upd=meta.upd; view.err=meta.err; view.stg=meta.stg; view.inst=0; view.fail=0; view.ts=now();
+      if(r.errno===0) checkFresh=true;
       lastMods=mods;
       paint(); renderMods(mods);
       if(r.errno!==0){
@@ -1581,6 +1643,8 @@ function runUpdate(flags){
   flags=flags||{};
   if(busy || (view.upd<1 && !flags.force)) return;
   if(Z.scanning||Z.installing||R.busy){ toast('另一个任务正在运行，请稍候',true); return; }
+  var reuseScan=!flags.noReuse && checkFresh && view.ts && (now()-view.ts<30) && view.upd>0;
+  checkFresh=false;
   var t0=Date.now();
   busy=true;
   hideDone();
@@ -1648,7 +1712,7 @@ function runUpdate(flags){
     if((remain||0)>0) msg+='，仍有 '+remain+' 个待更新';
     finishScriptView('更新完成 · '+msg, failed>0?'err':((remain||0)>0?'warn':'ok'), events, logs, Date.now()-t0);
     toast(msg, failed>0);
-  }, flags.silent ? 'silent' : 'manual');
+  }, (flags.silent ? 'silent' : 'manual') + (reuseScan ? ' reuse' : ''));
 }
 
 checkBtn.addEventListener('click', function(){ runCheck(); });
@@ -1866,7 +1930,7 @@ if(instRepoTabEl&&instRepoTabEl.addEventListener) instRepoTabEl.addEventListener
 
 function pollTask(token, opt){
   stopPoll();
-  var gen=++pollGen, quiet=0, lastKey='', off=0;
+  var gen=++pollGen, quiet=0, lastKey='', off=0, misses=0;
   function next(){ if(gen!==pollGen) return; pollTimer=setTimeout(tick, pollDelay(quiet)); }
   function tick(){
     if(gen!==pollGen || pollPaused) return;
@@ -1876,6 +1940,15 @@ function pollTask(token, opt){
       if(gen!==pollGen || pollPaused) return;
       if(r.errno!==0){ quiet=3; next(); return; }
       var p=parsePoll(r.stdout||'');
+      if(p.job==='none'){
+        if(++misses>=2){
+          stopPoll();
+          opt.onDone(-2, 'LOG\t任务状态已丢失或已被其它操作取代，请重试\n', p);
+          return;
+        }
+        next(); return;
+      }
+      misses=0;
       if(opt.zips && p.zips.length){ opt.onZips(p.zips); off+=p.zips.length; }
       if(opt.onStates) opt.onStates(p);
       var key=[p.zipst&&p.zipst.phase||'', p.inst&&p.inst.phase||'', p.inst&&p.inst.done||'', p.job, (p.zips||[]).length].join('|');
@@ -2423,7 +2496,7 @@ function onStatusLoaded(){
       opts+='<option value="'+esc(m.name)+'">'+esc(m.name==='direct'?'仅直连原始地址':('仅 '+m.name))+'</option>';
     }
     if(!mirrorsArr.length){
-      opts+='<option value="direct">仅直连原始地址</option><option value="gh-proxy">仅 gh-proxy</option><option value="fastgit">仅 fastgit.cc</option><option value="xsadwsd">仅 xsadwsd.kdns.fr</option><option value="imciel">仅 ghproxy.imciel.com</option><option value="ednovas">仅 github.ednovas.xyz</option>';
+      opts+='<option value="direct">仅直连原始地址</option><option value="gh-proxy">仅 gh-proxy</option><option value="fastgit">仅 fastgit.cc</option><option value="xsadwsd">仅 xsadwsd.kdns.fr</option><option value="imciel">仅 ghproxy.imciel.com</option><option value="gh-proxy-org">仅 gh-proxy.org</option>';
     }
     setHTML(modeSel, opts);
     modeSel.value=cur;

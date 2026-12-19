@@ -295,8 +295,9 @@ pub fn cmd_status(ctx: &mut Ctx) -> i32 {
     out.push_str("SELF\n");
     if let Some(rt) = &result_text {
         for l in split_lines(rt) {
-            if l.split('\t').next() == Some(crate::ctx::MODULE_ID) {
-                out.push_str(l);
+            let r = crate::scan::Row::from_line(l);
+            if r.id == crate::ctx::MODULE_ID {
+                out.push_str(&r.line8());
                 out.push('\n');
             }
         }
@@ -304,8 +305,9 @@ pub fn cmd_status(ctx: &mut Ctx) -> i32 {
     out.push_str("MODS\n");
     if let Some(rt) = &result_text {
         for l in split_lines(rt) {
-            if l.split('\t').next() != Some(crate::ctx::MODULE_ID) {
-                out.push_str(l);
+            let r = crate::scan::Row::from_line(l);
+            if r.id != crate::ctx::MODULE_ID {
+                out.push_str(&r.line8());
                 out.push('\n');
             }
         }
@@ -346,15 +348,25 @@ pub fn cmd_spawn(args: &[String]) -> i32 {
     } else {
         2
     };
-    // update 额外支持可选模式参数：spawn update silent|manual <token>（无参数兼容默认 silent）
-    let len_ok = if kind == "update" {
-        (args.len() == 2 || args.len() == 3)
-            && (args.len() < 3
-                || matches!(args.get(1).map(String::as_str), Some("silent" | "manual")))
+    // update 额外支持：spawn update [silent|manual] [reuse] <token>（默认 silent）
+    let update_ok = if kind == "update" {
+        let mut mode_seen = false;
+        let mut reuse_seen = false;
+        let mut ok = args.len() >= 2 && args.len() <= 4;
+        if ok {
+            for a in &args[1..args.len() - 1] {
+                match a.as_str() {
+                    "silent" | "manual" if !mode_seen => mode_seen = true,
+                    "reuse" if !reuse_seen => reuse_seen = true,
+                    _ => ok = false,
+                }
+            }
+        }
+        ok
     } else {
         args.len() == need + 1
     };
-    if !len_ok {
+    if !update_ok {
         eprintln!("参数数量错误");
         return 2;
     }
@@ -363,10 +375,19 @@ pub fn cmd_spawn(args: &[String]) -> i32 {
         token = "0".to_string();
     }
     let param = if kind == "update" {
-        if args.len() == 3 {
-            args.get(1).cloned()
+        let mut mode = "silent".to_string();
+        let mut reuse = false;
+        for a in &args[1..args.len() - 1] {
+            if a == "reuse" {
+                reuse = true;
+            } else {
+                mode = a.clone();
+            }
+        }
+        if reuse {
+            Some(format!("{},reuse", mode))
         } else {
-            Some("silent".to_string())
+            Some(mode)
         }
     } else if need == 2 {
         args.get(1).cloned()
@@ -402,7 +423,12 @@ pub fn cmd_spawn(args: &[String]) -> i32 {
         .stderr(Stdio::null());
     use std::os::unix::process::CommandExt;
     cmd.process_group(0);
-    let _ = cmd.spawn();
+    if let Err(e) = cmd.spawn() {
+        let _ = fs::remove_file(&jp.active);
+        let _ = fs::remove_file(&jp.token);
+        eprintln!("无法启动后台任务: {}", e);
+        return 1;
+    }
     println!("SPAWNED");
     0
 }
@@ -420,8 +446,11 @@ pub fn cmd_job(args: &[String]) -> i32 {
     let rc = match kind {
         "check" => crate::cmd_scan::cmd_check(&mut ctx),
         "update" => {
-            let silent = param != "manual";
-            crate::cmd_scan::cmd_update(&mut ctx, silent)
+            let mut parts = param.split(',');
+            let mode = parts.next().unwrap_or("silent");
+            let reuse = parts.next() == Some("reuse");
+            let silent = mode != "manual";
+            crate::cmd_scan::cmd_update_with(&mut ctx, silent, reuse)
         }
         "scan-zips" => crate::scan_zips::cmd_scan_zips(&paths, &param),
         "install-zips" => crate::scan_zips::cmd_install_zips(&paths, &param, &mut ctx),

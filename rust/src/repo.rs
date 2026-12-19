@@ -247,6 +247,7 @@ fn curl_get(
     max_bytes: u64,
 ) -> Result<(), String> {
     let st = Command::new(curl)
+        .arg("-4")
         .arg("-fLsS")
         .arg("-m")
         .arg(timeout.to_string())
@@ -445,6 +446,7 @@ pub fn resolve_zip(paths: &Paths, id: &str) -> Result<String, String> {
 
 fn curl_capture(curl: &Path, url: &str) -> Result<String, String> {
     let o = Command::new(curl)
+        .arg("-4")
         .arg("-fLsS")
         .arg("-m")
         .arg("15")

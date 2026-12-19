@@ -48,7 +48,7 @@ const STATUS = ['MODE=auto', 'OPT=0', 'BOOTCHECK=1', 'LSPHOOK=0', 'NOINTERACTIVE
   'MODS', 'm1\tMod1\t1.0\t1\t2.0\t2\tdirect\tupdate',
   'CHANGELOG', 'm1\t修复若干问题 & <b>加粗</b>'].join('\n') + '\n';
 const calls = [];
-let phase = 'init', token = '', pollCount = 0, repoResolved = false;
+let phase = 'init', token = '', pollCount = 0, repoResolved = false, forceStalePoll = false;
 function run() {
   const window = {};
   window.ksu = { exec: function (cmd, _o, cbName) {
@@ -76,6 +76,7 @@ function run() {
       token = cmd.trim().split(/\s+/).pop(); phase = 'zipdel'; return reply(0, 'SPAWNED\n');
     }
     if (cmd.indexOf("' poll") >= 0) {
+      if (forceStalePoll) return reply(0, 'JOB none\n');
       pollCount++;
       if (phase === 'scan') {
         if (pollCount === 1) return reply(0, 'ZIPSTATE\nphase=scanning\ntier=t1\nscanned=3\nfound=1\nskipped=2\nJOB running\n');
@@ -327,5 +328,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await wait(80);
   assert(calls.some(c => c.trim().endsWith("' reboot")), '点击重启按钮应调用 mu reboot：' + calls.join('|'));
   assert(els.rebootLabel.textContent === '正在软重启…' && els.rebootFab.disabled === true, '点击后应显示正在软重启：' + els.rebootLabel.textContent);
+  // 后台任务丢失（poll 返回 JOB none）：连续两次后应解除忙碌并提示，不再永久卡在“检测中”
+  forceStalePoll = true;
+  els.check.click();
+  await wait(400);
+  assert(calls.some(c => c.indexOf('spawn check ') >= 0), '应已启动检查任务');
+  assert(els.check.disabled === false, '任务丢失后按钮应解除禁用');
+  assert(els.toast.textContent.indexOf('任务状态已丢失或已被其它操作取代') >= 0, '任务丢失应给出明确提示：' + els.toast.textContent);
   console.log('PASS ui features test');
 })().catch(e => { console.error(e); process.exit(1); });

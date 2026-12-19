@@ -94,6 +94,7 @@ pub fn pick_fetch(curl: &Path, tmp: &Path, id: &str, url: &str, entries: &[Strin
             let pfile = tmp.join(format!("p.{}.{}", id, name));
             let mut cmd = Command::new(&curl);
             cmd.arg("-sS")
+                .arg("-4")
                 .arg("-L")
                 .arg("-m")
                 .arg(timeout.to_string())
@@ -273,9 +274,17 @@ pub fn download_to(
         .map(Stdio::from)
         .unwrap_or_else(|_| Stdio::null());
     let ok = Command::new(curl)
+        .arg("-4")
         .arg("-fLsS")
         .arg("-m")
         .arg("180")
+        // 连接超时与低速断流：线路卡住时 20 秒无 1KB/s 即中止，避免界面长时间停在下载阶段
+        .arg("--connect-timeout")
+        .arg("15")
+        .arg("--speed-limit")
+        .arg("1024")
+        .arg("--speed-time")
+        .arg("20")
         .arg("-o")
         .arg(zfile)
         .arg(&u)
@@ -338,6 +347,7 @@ pub fn download_via_mirrors(
         let timeout = (*to).clamp(1, 8);
         handles.push(crate::util::spawn_small(move || {
             let out = Command::new(&curl)
+                .arg("-4")
                 .arg("-sS")
                 .arg("-L")
                 .arg("-I")
@@ -401,10 +411,22 @@ pub fn download_via_mirrors(
 }
 
 /// 对应 mu_download：下载模块 zip 并写 DL_OK / DL_FAIL。
-pub fn download(curl: &Path, tmp: &Path, id: &str, url: &str, tpl: Option<String>) {
+/// GitHub 地址统一走并发 HEAD 选最快镜像 + 依次回退，避免单个镜像/直连失效导致整包失败。
+pub fn download(
+    curl: &Path,
+    tmp: &Path,
+    id: &str,
+    url: &str,
+    tpl: Option<String>,
+    entries: &[String],
+) {
     let zfile = tmp.join(format!("z.{}", id));
     let efile = tmp.join(format!("e.{}", id));
-    let pk = download_to(curl, &zfile, &efile, url, tpl);
+    let pk = if crate::mirrors::is_github(url) && !entries.is_empty() {
+        download_via_mirrors(curl, &zfile, &efile, url, entries).0
+    } else {
+        download_to(curl, &zfile, &efile, url, tpl)
+    };
     let dlfile = tmp.join(format!("dl.{}", id));
     if pk {
         let _ = fs::write(&dlfile, b"DL_OK\n");
