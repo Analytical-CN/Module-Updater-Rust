@@ -292,9 +292,23 @@ pub fn cmd_status(ctx: &mut Ctx) -> i32 {
         let (n, t, to) = mirrors::parse_entry(ent);
         out.push_str(&format!("{}\t{}\t{}\n", n, t, to));
     }
+    out.push_str("SELF\n");
+    if let Some(rt) = &result_text {
+        for l in split_lines(rt) {
+            if l.split('\t').next() == Some(crate::ctx::MODULE_ID) {
+                out.push_str(l);
+                out.push('\n');
+            }
+        }
+    }
     out.push_str("MODS\n");
-    if let Some(rt) = result_text {
-        out.push_str(&rt);
+    if let Some(rt) = &result_text {
+        for l in split_lines(rt) {
+            if l.split('\t').next() != Some(crate::ctx::MODULE_ID) {
+                out.push_str(l);
+                out.push('\n');
+            }
+        }
     }
     if paths.changelog_file.is_file() {
         out.push_str("CHANGELOG\n");

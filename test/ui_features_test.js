@@ -4,7 +4,8 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const HTML = fs.readFileSync(path.join(__dirname, '..', 'webroot', 'index.html'), 'utf8');
-const MOD_VERSION = (fs.readFileSync(path.join(__dirname, '..', 'module.prop'), 'utf8').match(/^version=(.+)$/m) || [,''])[1].trim();
+const MOD_PROP = fs.readFileSync(path.join(__dirname, '..', 'module.prop'), 'utf8');
+const MOD_VERSION = (MOD_PROP.match(/^version=(.+)$/m) || [,''])[1].trim();
 const CODE = HTML.match(/<script>([\s\S]*?)<\/script>/)[1];
 
 function makeEl(id) {
@@ -30,7 +31,7 @@ const ids = ['list','listInfo','num','heroTitle','heroSub','dot','check','update
  'heroCard','listHead','scriptPanel','scriptTitle','scriptSub','scriptBadge','scriptDone','scriptEvents','scriptLog','scriptBack',
  'readmeModal','rmTitle','rmBody','rmClose','rebootFab','rebootLabel',
  'aboutCard','supEntry','dnModal','dnClose','dnNoMore','dnSave','dnQrImg','dnMsg',
- 'modePick','modeBtn','modeBtnText','modeMenu'];
+ 'modePick','modeBtn','modeBtnText','modeMenu','selfBadge','headVer','headCode'];
 const els = {};
 ids.forEach(function (id) { els[id] = makeEl(id); });
 els.modal.hidden = true; els.logbox.hidden = true; els.doneBar.hidden = true; els.zipDone.hidden = true; els.repoDone.hidden = true;
@@ -43,6 +44,7 @@ els.optSeg.querySelectorAll = function (s) { return []; };
 const nowSec = Math.floor(Date.now() / 1000);
 const STATUS = ['MODE=auto', 'OPT=0', 'BOOTCHECK=1', 'LSPHOOK=0', 'NOINTERACTIVE=0', 'SUPPORT_COUNT=0', 'SUPPORT_PENDING=1', 'SUPPORT_OPTOUT=0', 'phase=done', 'done=1', 'total=1', 'upd=1', 'err=0', 'inst=0', 'fail=0', 'stg=0', 'ts=' + nowSec,
   'MIRRORS', 'direct\t{URL}\t3', 'gh-proxy\thttps://gh-proxy.com/{URL}\t3', 'fastgit\thttps://fastgit.cc/{URL}\t3',
+  'SELF', 'adaptive_module_hub\tModule Updater\tbeta1002\t1002\tbeta1002\t1002\tdirect\tlatest',
   'MODS', 'm1\tMod1\t1.0\t1\t2.0\t2\tdirect\tupdate',
   'CHANGELOG', 'm1\t修复若干问题 & <b>加粗</b>'].join('\n') + '\n';
 const calls = [];
@@ -124,7 +126,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert(els.bootSwitch.getAttribute('aria-checked') === 'true', 'BOOTCHECK=1 应同步开关');
   assert(els.hookSwitch.getAttribute('aria-checked') === 'false', 'LSPHOOK=0 应同步关闭');
   // 顶栏/文案/关于卡静态检查
-  assert(HTML.indexOf('<header class="app-head">') >= 0 && HTML.indexOf(MOD_VERSION + ' · Rust 实现 · 空闲零常驻、零轮询') >= 0, '顶栏应使用设置页同款色块并精简小字（版本跟随 module.prop）');
+  assert(HTML.indexOf('<header class="app-head">') >= 0 && HTML.indexOf('id="headVer">' + MOD_VERSION + '</b>') >= 0 && HTML.indexOf('id="headCode">(1002)') >= 0 && HTML.indexOf('>Analytical_CN</b>') >= 0 && HTML.indexOf('Rust 实现 · 空闲零常驻、零轮询') >= 0, '顶栏应清晰展示版本、作者与小字（版本跟随 module.prop）');
+  assert(els.selfBadge.textContent === '已是最新' && els.list.innerHTML.indexOf('Module Updater') < 0 && els.list.innerHTML.indexOf('adaptive_module_hub') < 0, '本模块状态应显示在顶栏而不进入检测列表：' + els.selfBadge.textContent);
+  assert(MOD_PROP.indexOf('updateJson=https://raw.githubusercontent.com/Analytical-CN/Module-Updater-Rust/main/update.json') >= 0, '模块清单应声明 updateJson 支持自更新');
   assert(HTML.indexOf('header.app-head{position:sticky;top:0;z-index:3;background:transparent') >= 0 && HTML.indexOf('header.app-head .opt-name{font-size:var(--fs-21)') >= 0, '顶栏应去掉背景色条、本体悬浮并增大字体');
   assert(HTML.indexOf('padding:calc(10px + env(safe-area-inset-top)) 8px 0') >= 0 && HTML.indexOf('header.app-head::before{content:\'\'') >= 0 && HTML.indexOf('width:100vw;height:calc(10px + env(safe-area-inset-top));background:var(--bg)') >= 0, '顶栏空隙应用背景色遮挡且两侧加宽保留边距');
   assert(HTML.indexOf('脚本层') < 0 && HTML.indexOf('打开本页') < 0 && HTML.indexOf('不常驻，空闲零占用') < 0, '旧版文案应清理');

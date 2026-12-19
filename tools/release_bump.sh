@@ -46,6 +46,15 @@ edit("webroot/index.html", lambda t: t.replace(oldver, ver))
 edit("README.md", lambda t: t.replace(
     f"- 当前版本：`{oldver}`（versionCode `{oldcode}`）",
     f"- 当前版本：`{ver}`（versionCode `{code}`）"))
+
+def bump_update_json(t):
+    t = re.sub(r'("version"\s*:\s*")[^"]*(")', lambda m: m.group(1) + ver + m.group(2), t)
+    t = re.sub(r'("versionCode"\s*:\s*)\d+', lambda m: m.group(1) + code, t)
+    t = t.replace(f'Module-Updater-{oldver}.zip', f'Module-Updater-{ver}.zip')
+    t = t.replace(f'/releases/download/{oldver}/', f'/releases/download/{ver}/')
+    return t
+
+edit("update.json", bump_update_json)
 edit("rust/src/cmd_hook.rs", lambda t: t.replace(
     f"[Module Updater] {oldver} 已热安装",
     f"[Module Updater] {ver} 已热安装"))

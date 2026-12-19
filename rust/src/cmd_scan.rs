@@ -80,13 +80,21 @@ pub fn cmd_check(ctx: &mut Ctx) -> i32 {
         return 0;
     }
 
+    let result_rows = scan::read_result_rows(&paths);
+    for row in &result_rows {
+        if row.id == crate::ctx::MODULE_ID {
+            ctx.out(&format!("SELF\t{}", row.line8()));
+        }
+    }
     ctx.out(&format!("BADGE\t{}", upd));
     ctx.out(&format!(
         "BEGIN\t{}\t{}\t{}\t{}\t{}",
         total, upd, err, stg, mod_total
     ));
-    for row in scan::read_result_rows(&paths) {
-        ctx.out(&format!("MOD\t{}", row.line8()));
+    for row in &result_rows {
+        if row.id != crate::ctx::MODULE_ID {
+            ctx.out(&format!("MOD\t{}", row.line8()));
+        }
     }
     ctx.out("END");
     ctx.cleanup();
@@ -117,7 +125,14 @@ pub fn cmd_update(ctx: &mut Ctx, silent: bool) -> i32 {
     ctx.out(&format!("SCAN\t{}\t{}\t{}\t{}", total, upd, err, stg_old));
     let rows = scan::read_result_rows(&paths);
     for row in &rows {
-        ctx.out(&format!("MOD\t{}", row.line8()));
+        if row.id == crate::ctx::MODULE_ID {
+            ctx.out(&format!("SELF\t{}", row.line8()));
+        }
+    }
+    for row in &rows {
+        if row.id != crate::ctx::MODULE_ID {
+            ctx.out(&format!("MOD\t{}", row.line8()));
+        }
     }
 
     if upd == 0 {

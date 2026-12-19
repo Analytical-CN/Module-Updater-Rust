@@ -293,7 +293,7 @@ pub fn stream_emit(paths: &Paths, id: &str) {
         None => content.as_str(),
     };
     let row = Row::from_line(line);
-    if row.id.is_empty() {
+    if row.id.is_empty() || row.id == crate::ctx::MODULE_ID {
         return;
     }
     if let Ok(mut fh) = OpenOptions::new()
