@@ -52,7 +52,8 @@ def bump_update_json(t):
     t = re.sub(r'("version"\s*:\s*")[^"]*(")', lambda m: m.group(1) + ver + m.group(2), t)
     t = re.sub(r'("versionCode"\s*:\s*)\d+', lambda m: m.group(1) + code, t)
     t = t.replace(f'Module-Updater-{oldver}.zip', f'Module-Updater-{ver}.zip')
-    t = t.replace(f'/releases/download/{oldver}/', f'/releases/download/{ver}/')
+    # 发版链 tag 命名空间为 vRelease<N>；项目展示版本 beta<N> 仅用于文件名与页面标题。
+    t = t.replace(f'/releases/download/{oldver}/', f'/releases/download/vRelease{code}/')
     return t
 
 edit("update.json", bump_update_json)
