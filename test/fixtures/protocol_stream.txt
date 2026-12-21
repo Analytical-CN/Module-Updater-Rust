@@ -1,0 +1,17 @@
+LOG	开始检测
+SCAN	3	2	1	0
+SELF	adaptive_module_hub	Module Updater	beta1004	Analytical_CN	0	2026-12-21	0	自更新	beta1003	1003				1004
+MOD	demo_mod	演示模块	v2.0	A,B	42	2026-12-21	0	演示	1.0	5				20
+DL	demo_mod	OK
+LOG	重新安装：demo_mod
+INSTALL	demo_mod	START
+INSTALL	demo_mod	OK
+DL	old_mod	FAIL
+LOG	下载失败：old_mod
+STG	1
+BADGE	1
+DONE	1	1	1	0
+ZIPINSTALL	1	demo_mod	OK
+ZIPINSTALL	2	bad_mod	DLFAIL	直连不可用
+ZIPFILE	1	OK	-
+ZIPDONE	1	1

@@ -1,7 +1,7 @@
 id=adaptive_module_hub
 name=Module Updater
-version=beta1004
-versionCode=1004
+version=beta1005
+versionCode=1005
 author=Analytical_CN
 description=模块中心：检查更新、官方仓库安装、本地扫描安装与 README 查看、多镜像加速、四段式自动更新（关闭/仅检查/弹窗询问/自动安装）、LSPosed Hook；空闲零占用，支持热安装。
 updateJson=https://raw.githubusercontent.com/Analytical-CN/Module-Updater-Rust/main/update.json

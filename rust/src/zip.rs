@@ -591,3 +591,152 @@ pub fn validate_module_zip(path: &Path, expect_id: &str, expect_code: &str) -> R
     }
     Ok(())
 }
+
+fn extract_http_urls(s: &str, out: &mut Vec<String>) {
+    let mut pos = 0usize;
+    while pos < s.len() && out.len() < 12 {
+        let rest = &s[pos..];
+        let rel = match (rest.find("http://"), rest.find("https://")) {
+            (Some(a), Some(b)) => a.min(b),
+            (Some(a), None) => a,
+            (None, Some(b)) => b,
+            (None, None) => break,
+        };
+        let start = pos + rel;
+        let tail = &s[start..];
+        let mut end = tail.len();
+        for (i, ch) in tail.char_indices() {
+            if i == 0 {
+                continue;
+            }
+            if ch.is_whitespace()
+                || matches!(
+                    ch,
+                    '"' | '\'' | '`' | '>' | '<' | ')' | '(' | ';' | '|' | '}' | '\\' | '$'
+                )
+            {
+                end = i;
+                break;
+            }
+        }
+        let mut u = &tail[..end];
+        while let Some(last) = u.chars().last() {
+            if matches!(last, '.' | ',' | ':' | ']' | '!') {
+                u = &u[..u.len() - last.len_utf8()];
+            } else {
+                break;
+            }
+        }
+        if u.len() > 7 && !out.iter().any(|x| x == u) {
+            let mut cleaned = u.to_string();
+            if cleaned.chars().count() > 300 {
+                cleaned = cleaned.chars().take(300).collect();
+            }
+            out.push(cleaned);
+        }
+        pos = start + end.max(1);
+    }
+}
+
+/// 静态扫描模块 zip 内安装脚本（任意 *.sh，最多 24 个、每个 ≤64KB）出现的 http(s) 地址；
+/// 去重保序最多 12 个，只读不解压落盘，用于安装前提示将联网访问的地址。
+pub fn script_urls(path: &Path) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let Ok(mut f) = File::open(path) else {
+        return out;
+    };
+    let Ok(len) = f.metadata().map(|m| m.len()) else {
+        return out;
+    };
+    if len < 22 {
+        return out;
+    }
+    let tail_len = std::cmp::min(len, 65536 + 22) as usize;
+    let Some(tail) = read_at(&mut f, len - tail_len as u64, tail_len) else {
+        return out;
+    };
+    let mut eocd: Option<usize> = None;
+    let mut i = tail.len().saturating_sub(22);
+    loop {
+        if tail[i..i + 4] == EOCD_SIG {
+            let clen = u16le(&tail, i + 20) as usize;
+            if i + 22 + clen == tail.len() {
+                eocd = Some(i);
+                break;
+            }
+        }
+        if i == 0 {
+            break;
+        }
+        i -= 1;
+    }
+    let Some(ei) = eocd else { return out };
+    let e = &tail[ei..];
+    if u16le(e, 4) != 0 || u16le(e, 6) != 0 {
+        return out;
+    }
+    let total = u16le(e, 10) as usize;
+    let cd_size = u32le(e, 12);
+    let cd_off = u32le(e, 16);
+    if total == 0 || total == 0xffff || cd_size == 0xffff_ffff || cd_off == 0xffff_ffff {
+        return out;
+    }
+    if total > MAX_ENTRIES || cd_size > MAX_CD {
+        return out;
+    }
+    let cd_off = cd_off as u64;
+    if cd_off.checked_add(cd_size as u64).is_none_or(|v| v > len) {
+        return out;
+    }
+    let Some(cd) = read_at(&mut f, cd_off, cd_size as usize) else {
+        return out;
+    };
+    let mut p = 0usize;
+    let mut scanned = 0usize;
+    for _ in 0..total {
+        if out.len() >= 12 || scanned >= 24 {
+            break;
+        }
+        if p + 46 > cd.len() || cd[p..p + 4] != CD_SIG {
+            break;
+        }
+        let flags = u16le(&cd, p + 8);
+        let method = u16le(&cd, p + 10);
+        let csize = u32le(&cd, p + 20) as u64;
+        let usize_ = u32le(&cd, p + 24) as u64;
+        let nlen = u16le(&cd, p + 28) as usize;
+        let elen = u16le(&cd, p + 30) as usize;
+        let clen = u16le(&cd, p + 32) as usize;
+        let loff = u32le(&cd, p + 42) as u64;
+        let Some(next) = p.checked_add(46 + nlen + elen + clen) else {
+            break;
+        };
+        if next > cd.len() {
+            break;
+        }
+        let name = &cd[p + 46..p + 46 + nlen];
+        let is_sh = name.len() > 3
+            && name[name.len() - 3..].eq_ignore_ascii_case(b".sh");
+        if is_sh
+            && flags & 1 == 0
+            && (method == 0 || method == 8)
+            && csize <= MAX_SCRIPT as u64
+            && usize_ <= MAX_SCRIPT as u64
+            && loff.checked_add(30).is_none_or(|v| v <= len)
+        {
+            scanned += 1;
+            let ent = Entry {
+                method,
+                csize,
+                usize_,
+                loff,
+            };
+            if let Some(raw) = read_entry(&mut f, len, &ent, MAX_SCRIPT) {
+                let text = String::from_utf8_lossy(&raw);
+                extract_http_urls(&text, &mut out);
+            }
+        }
+        p = next;
+    }
+    out
+}

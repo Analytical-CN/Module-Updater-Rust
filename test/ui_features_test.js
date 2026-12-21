@@ -9,11 +9,11 @@ const MOD_VERSION = (MOD_PROP.match(/^version=(.+)$/m) || [,''])[1].trim();
 const CODE = HTML.match(/<script>([\s\S]*?)<\/script>/)[1];
 
 function makeEl(id) {
-  const ls = {};
+  const ls = {}, cls = {};
   const el = {
     id, textContent: '', innerHTML: '', value: '', checked: false, disabled: false, hidden: false,
     className: '', attrs: {}, _h: '', style: {},
-    classList: { add() {}, remove() {}, contains() { return false; } },
+    classList: { add(c) { cls[c] = true; }, remove(c) { delete cls[c]; }, contains(c) { return !!cls[c]; } },
     addEventListener(t, f) { (ls[t] = ls[t] || []).push(f); },
     dispatch(t, e) { (ls[t] || []).forEach(function (f) { f(e || {}); }); },
     setAttribute(k, v) { this.attrs[k] = String(v); },
@@ -25,7 +25,7 @@ function makeEl(id) {
 }
 const ids = ['list','listInfo','num','heroTitle','heroSub','dot','check','update','mode','save','logbox','log','toast','optSeg','optDesc','modal','mBody','mLater','mUpdate','doneBar','mTitle',
  'tabUpdate','tabInstall','tabSettings','panelUpdate','panelInstall','panelSettings','instLocalTab','instRepoTab','instLocal','instRepo',
- 'scanBtn','cancelScan','scanMode','scanModeDefault','scanModeQuick','scanModeFull','scanProgress','zipSearch','zipSelectAll','zipList','instBar','instInfo','installSel','moveSel','deleteSel','zipDone',
+ 'scanBtn','cancelScan','scanMode','scanModeDefault','scanModeQuick','scanModeFull','scanProgress','zipSearch','zipSelectAll','zipList','zipScanFoot','zipScanFootText','instBar','instInfo','installSel','moveSel','deleteSel','zipDone',
  'repoSearch','repoSearchBtn','repoMeta','repoRefresh','repoList','repoDone','mirrorTest','mirrorTestInfo','mirrorResults','customMirror','customMirrorBtn',
  'mirrorConf','mirrorSaveConf','mirrorResetConf','mirrorMsg','bootSwitch','hookSwitch','noInputSwitch',
  'heroCard','listHead','scriptPanel','scriptTitle','scriptSub','scriptBadge','scriptDone','scriptEvents','scriptLog','scriptBack',
@@ -34,7 +34,7 @@ const ids = ['list','listInfo','num','heroTitle','heroSub','dot','check','update
  'modePick','modeBtn','modeBtnText','modeMenu','selfBadge','headVer','headCode'];
 const els = {};
 ids.forEach(function (id) { els[id] = makeEl(id); });
-els.modal.hidden = true; els.logbox.hidden = true; els.doneBar.hidden = true; els.zipDone.hidden = true; els.repoDone.hidden = true;
+els.modal.hidden = true; els.logbox.hidden = true; els.doneBar.hidden = true; els.zipDone.hidden = true; els.repoDone.hidden = true; els.zipScanFoot.hidden = true;
 els.instBar.hidden = true; els.instRepo.hidden = false; els.instLocal.hidden = true; els.instRepoTab.attrs['aria-selected'] = 'true'; els.instLocalTab.attrs['aria-selected'] = 'false';
 els.readmeModal.hidden = true; els.scriptPanel.hidden = true; els.scriptDone.hidden = true; els.scriptEvents.hidden = true; els.scriptLog.hidden = true; els.scriptBack.hidden = true; els.rebootFab.hidden = true; els.dnModal.hidden = true; els.dnNoMore.hidden = true; els.modeMenu.hidden = true; els.dnQrImg.setAttribute('data-src', 'img/donate.png');
 els.mode.options = [{ value: 'auto', textContent: '自动 · 全部镜像并发测速' }, { value: 'gh-proxy', textContent: '仅 gh-proxy' }, { value: 'fastgit', textContent: '仅 fastgit.cc' }];
@@ -48,7 +48,8 @@ const STATUS = ['MODE=auto', 'OPT=0', 'BOOTCHECK=1', 'LSPHOOK=0', 'NOINTERACTIVE
   'MODS', 'm1\tMod1\t1.0\t1\t2.0\t2\tdirect\tupdate',
   'CHANGELOG', 'm1\t修复若干问题 & <b>加粗</b>'].join('\n') + '\n';
 const calls = [];
-let phase = 'init', token = '', pollCount = 0, repoResolved = false, forceStalePoll = false;
+let phase = 'init', token = '', pollCount = 0, repoResolved = false, forceStalePoll = false, rebootPending = 1;
+let repoFailNext = '', repoFailMode = '';
 function run() {
   const window = {};
   window.ksu = { exec: function (cmd, _o, cbName) {
@@ -57,6 +58,9 @@ function run() {
       setTimeout(function () { if (typeof window[cbName] === 'function') window[cbName](no, out || '', err || ''); }, 0);
     }
     if (cmd.indexOf("' status") >= 0) return reply(0, STATUS);
+    if (cmd.indexOf('spawn update ') >= 0) {
+      token = cmd.trim().split(/\s+/).pop(); phase = 'upd'; pollCount = 0; return reply(0, 'SPAWNED\n');
+    }
     if (cmd.indexOf('spawn scan-zips') >= 0) {
       token = cmd.trim().split(/\s+/).pop(); phase = 'scan'; pollCount = 0; return reply(0, 'SPAWNED\n');
     }
@@ -64,7 +68,9 @@ function run() {
       token = cmd.trim().split(/\s+/).pop(); phase = 'inst'; return reply(0, 'SPAWNED\n');
     }
     if (cmd.indexOf('spawn repo-install') >= 0) {
-      token = cmd.trim().split(/\s+/).pop(); phase = 'repoinst'; pollCount = 0; return reply(0, 'SPAWNED\n');
+      token = cmd.trim().split(/\s+/).pop();
+      repoFailMode = repoFailNext; repoFailNext = '';
+      phase = repoFailMode ? 'repoinstfail' : 'repoinst'; pollCount = 0; return reply(0, 'SPAWNED\n');
     }
     if (cmd.indexOf('spawn mirrors-test') >= 0) {
       token = cmd.trim().split(/\s+/).pop(); phase = 'mirtest'; pollCount = 0; return reply(0, 'SPAWNED\n');
@@ -78,14 +84,24 @@ function run() {
     if (cmd.indexOf("' poll") >= 0) {
       if (forceStalePoll) return reply(0, 'JOB none\n');
       pollCount++;
+      if (phase === 'upd') {
+        if (pollCount === 1) return reply(0, 'phase=checking\ndone=1\ntotal=2\nupd=2\nerr=0\ninst=0\nfail=0\nstg=0\nts=' + nowSec + '\nJOB running\nOUT\nDL\tmod_a\tOK\nDL\tmod_b\tOK\n');
+        if (pollCount === 2) return reply(0, 'phase=checking\ndone=2\ntotal=2\nupd=2\nerr=0\ninst=1\nfail=0\nstg=0\nts=' + nowSec + '\nJOB running\nOUT\nDL\tmod_a\tOK\nDL\tmod_b\tOK\nINSTALL\tmod_a\tOK\n');
+        return reply(0, 'phase=done\ndone=2\ntotal=2\nupd=0\nerr=0\ninst=1\nfail=0\nstg=0\nts=' + nowSec + '\nJOB done 0\nOUT\nSCAN\t2\t2\t0\t0\nDL\tmod_a\tOK\nDL\tmod_b\tOK\nINSTALL\tmod_a\tSTART\nINSTALL\tmod_a\tOK\nDONE\t1\t0\t1\t0\nBADGE\t0\nSTG\t0\nLOG\tdone\n');
+      }
       if (phase === 'scan') {
         if (pollCount === 1) return reply(0, 'ZIPSTATE\nphase=scanning\ntier=t1\nscanned=3\nfound=1\nskipped=2\nJOB running\n');
-        return reply(0, 'ZIPS\n1\t/data/media/0/Download/My Mod.zip\tmod_a\tModule A\t1.2\t12\t2048\t100\t\t\t1\t1\nZIPSTATE\nphase=done\ntier=t1\nscanned=5\nfound=1\nskipped=4\nJOB done 0\nOUT\n');
+        return reply(0, 'ZIPS\n1\t/data/media/0/Download/My Mod.zip\tmod_a\tModule A\t1.2\t12\t2048\t100\t2.0\t20\t1\t1\nZIPSTATE\nphase=done\ntier=t1\nscanned=5\nfound=1\nskipped=4\nJOB done 0\nOUT\n');
       }
       if (phase === 'inst') return reply(0, 'INSTSTATE\nphase=done\ndone=1\ntotal=1\nok=1\nfail=0\nJOB done 0\nOUT\nLOG\tfake-installer-log\nZIPINSTALL\t1\tmod_a\tOK\nZIPDONE\t1\t0\n');
       if (phase === 'repoinst') {
         if (pollCount === 1) return reply(0, 'JOB running\nOUT\nLOG\t>> [1/4] 按音量键选择\n');
         return reply(0, 'JOB done 0\nOUT\nZIPSTATE\nLOG\t>> [1/4] 按音量键选择\nLOG\tdone\nZIPINSTALL\t0\tdemo_mod\tOK\nZIPDONE\t1\t0\n');
+      }
+      if (phase === 'repoinstfail') {
+        if (pollCount === 1) return reply(0, 'JOB running\nOUT\nLOG\t开始解析下载地址\n');
+        if (repoFailMode === 'dl') return reply(0, 'JOB done 0\nOUT\nLOG\t下载失败（直连与所有镜像均未成功）\nZIPINSTALL\t0\tdemo_mod\tDLFAIL\t直连与所有镜像均未成功\nZIPDONE\t0\t1\n');
+        return reply(0, 'JOB done 0\nOUT\nLOG\t安装失败：KernelSU 安装器返回失败或超时\nZIPINSTALL\t0\tdemo_mod\tFAIL\tKernelSU 安装器返回失败或超时\nZIPDONE\t0\t1\n');
       }
       if (phase === 'mirtest') return reply(0, 'JOB done 0\nOUT\ngh-proxy\tOK\t123\t200\nfastgit\tFAIL\t0\tbadbody\n');
       if (phase === 'zipmove') return reply(0, 'JOB done 0\nOUT\nZIPFILE\t1\tOK\t/data/media/0/Download/modules/My Mod.zip\nZIPDONE\t1\t0\n');
@@ -95,18 +111,22 @@ function run() {
     if (cmd.indexOf("' support ack") >= 0) return reply(0, 'SUPPORT_PENDING=0\n');
     if (cmd.indexOf("' support optout") >= 0) return reply(0, 'SUPPORT_OPTOUT=1\n');
     if (cmd.indexOf('ModuleUpdater-donate.png') >= 0) return reply(0, '-rw-r--r-- 1 root root 177416 2026-12-19 06:00 /sdcard/Pictures/ModuleUpdater-donate.png\n');
-    if (cmd.indexOf("' reboot-info") >= 0) return reply(0, 'REBOOT=soft\nDETECTED=1\nPENDING=1\n');
+    if (cmd.indexOf("' reboot-info") >= 0) return reply(0, 'REBOOT=soft\nDETECTED=1\nPENDING=' + rebootPending + '\n');
     if (cmd.indexOf("' reboot") >= 0) return reply(0, 'REBOOT=soft\n');
     if (cmd.indexOf("' mirrors open ") >= 0) {
       if (cmd.indexOf('https://github.com/Analytical-CN/DualWifi') >= 0) return reply(0, 'https://gh-proxy.com/https://github.com/Analytical-CN/DualWifi\n');
       return reply(0, 'https://xsadwsd.kdns.fr/https://github.com/Analytical-CN\n');
     }
+    if (cmd.indexOf("' repo warm") >= 0) return reply(0, 'WARM scheduled\n');
     if (cmd.indexOf("' repo list") >= 0) return reply(0,
       'dualwifi\t双频并联\tv1.47\tAnalytical_CN\t0\t2026-12-19\t0\t双 WiFi\t\t\t\t\tlocal\n' +
       'charge_boost\tCharge Boost\tv1.0.0\tAnalytical_CN\t0\t2026-12-19\t0\t亮屏快充\t\t\t\t\tlocal\n' +
-      'tailscaled-next\tTailscaled Next\tbeta1001\tAnalytical_CN\t0\t2026-12-19\t0\tTailscale\t\t\t\t\tlocal\n' +
+      'tailscaled-next\tTailscaled Next\tbeta1001\tAnalytical_CN\t0\t2026-12-19\t0\tTailscale\tbeta1000\t900\t\t\tlocal\n' +
       'demo_mod\t演示模块\tv2.0\tA,B\t42\t2026-12-18T00:00:00Z\t0\t一行简介\t1.0\t5\t1.1\t6\n' +
-      'adaptive_module_hub\tModule Updater\tbeta1003\tAnalytical_CN\t0\t2026-12-19\t0\t本模块简介\t\t\t\t\tlocal\n');
+      'old_mod\t旧版模块\tv1.0\tOld\t0\t2026-12-18T00:00:00Z\t0\t旧版本\t2.0\t20\t\t\t\t10\n' +
+      'zygisksu\tNeoZygisk\tv2.4\tJingMatrix\t0\t2026-12-21\t0\t基于 ptrace 的 Zygote 注入\t\t\t\t\tlocal\t289\tZygisk Next\t\n' +
+      'zygisksu\tZygisk Next\tv1.0.0\t5ec1cff\t0\t2026-12-21\t1\t官方 Zygisk 实现\tv1.0.0\t100\t\t\t\t\t\t\n' +
+      'adaptive_module_hub\tModule Updater\tbeta1003\tAnalytical_CN\t0\t2026-12-19\t0\t本模块简介\t\t\t\t\tlocal\t\t\t\n');
     if (cmd.indexOf("' repo resolve") >= 0) return reply(0, 'https://github.com/a/b/releases/download/v2.0/demo-v2.0.zip\n');
     if (cmd.indexOf("' zips-cancel") >= 0) return reply(0, '');
     if (cmd.indexOf("' zips-readme 1") >= 0) return reply(0, '# Module A\nREADME 正文内容');
@@ -163,6 +183,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const headEnd = HTML.indexOf('</div>', HTML.indexOf('id="customMirrorBtn"'));
   assert(headPos > 0 && HTML.indexOf('id="modePick"', headPos) > headPos && HTML.indexOf('id="mirrorTest"', headPos) > headPos && HTML.indexOf('id="customMirrorBtn"', headPos) > headPos, '测试镜像与自定义镜像源按钮应与下拉同一行');
   assert(HTML.indexOf('id="save"') < 0, '镜像模式保存按钮应删除，选择即应用');
+  // 同类动效/忙碌态统一：三页签都有脉冲圆点、结果行与横幅共用 fade-up、忙碌徽标/元信息共用 spinner
+  assert((HTML.match(/class="tab-dot"/g) || []).length === 3, '更新/安装/设置三个页签都应有忙碌圆点');
+  assert(HTML.indexOf('.fade-up{animation:fade-up var(--dur-med) var(--ease-out)}') >= 0, '统一出现动效应复用 fade-up');
+  assert(HTML.indexOf('.badge-busy{display:inline-flex;align-items:center;gap:5px}') >= 0 && HTML.indexOf('.badge .spin{') >= 0 && HTML.indexOf('.hint .spin{') >= 0, '忙碌徽标与说明行应共用 spinner 样式');
+  assert(HTML.indexOf('id="zipScanFoot" class="loading-line"') >= 0, '本地扫描应有与更新页一致的底部加载行');
+  assert(HTML.indexOf('.dot.busy{animation:pulse 1.2s ease-in-out infinite}') >= 0 && HTML.indexOf('.self-badge.busy{animation:pulse 1.2s ease-in-out infinite}') >= 0, '首页忙碌状态点与顶栏徽标应使用同一脉冲动效');
   assert(HTML.indexOf('.custom-btn[aria-expanded="true"]{background:var(--primary-soft);color:var(--primary)') >= 0, '自定义镜像源展开态应用变色提示');
   assert(headEnd > headPos && els.customMirror.hidden === true && els.customMirrorBtn.getAttribute('aria-expanded') === 'false', '自定义面板默认收起');
   els.customMirrorBtn.click();
@@ -195,10 +221,21 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert(!calls.slice(nInst).some(c => c.indexOf('spawn scan-zips') >= 0), '默认进模块仓库不应自动启动本地扫描');
   assert(els.instRepo.hidden === false && els.instLocal.hidden === true && els.instRepoTab.getAttribute('aria-selected') === 'true' && els.instLocalTab.getAttribute('aria-selected') === 'false', '安装页默认选中模块仓库');
   assert(els.repoList.innerHTML.indexOf('双频并联') >= 0, '默认模块仓库应立即渲染列表：' + els.repoList.innerHTML.slice(0, 120));
+  assert(els.repoList.innerHTML.indexOf('class="item fade-up"') >= 0, '仓库结果新条目应播放统一出现动效');
+  // 后台预热本地索引：首次加载列表后异步调用 repo warm；调度成功则延时静默重载列表
+  assert(calls.slice(nInst).some(c => c.indexOf("' repo warm 1800") >= 0), '首次进入仓库页应异步预热本地索引：' + calls.slice(nInst).join('|'));
+  const repoListBefore = calls.filter(c => c.indexOf("' repo list") >= 0).length;
+  await wait(5900);
+  assert(calls.filter(c => c.indexOf("' repo list") >= 0).length === repoListBefore + 1, '后台预热调度后应静默重载仓库列表');
+  assert(els.modal.hidden === true, '后台预热不应弹出确认框');
   els.instLocalTab.click();
+  assert(els.tabInstall.classList.contains('busy'), '本地扫描中安装页签应显示忙碌圆点');
+  assert(els.scanBtn.textContent === '扫描中…' && els.scanBtn.disabled === true, '本地扫描按钮应禁用并显示扫描中…');
   await wait(350);
   assert(calls.some(c => c.indexOf('spawn scan-zips t1,t2 ') >= 0), '切到本地安装应发起 t1,t2 扫描：' + calls.join('|'));
+  assert(!els.tabInstall.classList.contains('busy') && els.scanBtn.textContent === '开始扫描', '扫描结束后页签忙碌态与按钮文案应恢复');
   assert(els.zipList.innerHTML.indexOf('Module A') >= 0, '应渲染扫描结果');
+  assert(/zip-item[^"]*fade-up/.test(els.zipList.innerHTML), '本地扫描新结果行应播放统一出现动效');
   assert(els.zipList.innerHTML.indexOf('Mod1') < 0 && els.zipDone.hidden === true, '安装完成横幅初始隐藏');
   // README 入口：存在 readme.md 的行显示按钮，点击读取并在弹窗展示；不触发勾选
   assert(els.zipList.innerHTML.indexOf('data-readme="1"') >= 0 && els.zipList.innerHTML.indexOf('查看 README') >= 0, '有 README 的模块应显示入口');
@@ -246,10 +283,14 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   els.installSel.click();
   assert(els.modal.hidden === false && els.mBody.innerHTML.indexOf('mod_a') >= 0, '确认框应列模块');
   assert(els.mBody.innerHTML.indexOf('检测到音量键交互安装脚本') >= 0, '确认框应提示音量键交互脚本：' + els.mBody.innerHTML);
+  assert(els.mBody.innerHTML.indexOf('降级安装') >= 0 && els.mBody.innerHTML.indexOf('降级</span>') >= 0, '本地包版本低于已装时确认框应标注降级：' + els.mBody.innerHTML);
+  assert(els.mUpdate.textContent === '仍要降级安装', '本地降级安装按钮应明确确认：' + els.mUpdate.textContent);
   els.modalAction = null;
   els.mUpdate.click();
+  assert(els.scriptBadge.className.indexOf('badge-busy') >= 0 && els.scriptBadge.innerHTML.indexOf('spin') >= 0, '安装脚本运行中徽标应显示 spinner');
   await wait(150);
   assert(calls.some(c => c.indexOf('spawn install-zips 1 ') >= 0), '确认后应批量安装：' + calls.join('|'));
+  assert(els.scriptBadge.className.indexOf('badge-busy') < 0 && els.scriptBadge.textContent === '已完成', '安装结束后徽标应恢复静态状态');
   assert(els.panelUpdate.hidden === false && els.panelInstall.hidden === true && els.scriptPanel.hidden === false, '本地安装应切到统一安装脚本页');
   assert(els.scriptSub.textContent.indexOf('已安装 1 个模块') >= 0, '脚本页副标题应显示结果：' + els.scriptSub.textContent);
   assert(els.scriptDone.hidden === false && els.scriptDone.innerHTML.indexOf('已安装 1 个模块') >= 0, '脚本页完成横幅：' + els.scriptDone.innerHTML);
@@ -287,7 +328,38 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert(els.repoList.innerHTML.indexOf('已装 1.0') >= 0 && els.repoList.innerHTML.indexOf('待重启 1.1') >= 0, '仓库列表应显示已装与待重启');
   assert(els.repoList.innerHTML.indexOf('本模块') >= 0 && els.repoList.innerHTML.indexOf('本地索引 · repo-indexes') >= 0, '仓库列表应显示本地索引（本模块）条目：' + els.repoList.innerHTML);
   assert(els.repoList.innerHTML.indexOf('双频并联') >= 0 && els.repoList.innerHTML.indexOf('Charge Boost') >= 0 && els.repoList.innerHTML.indexOf('Tailscaled Next') >= 0 && els.repoList.innerHTML.indexOf('>本地索引</span>') >= 0, '仓库列表应显示本地索引其它模块：' + els.repoList.innerHTML);
-  assert(els.repoMeta.textContent.indexOf('索引 5 个模块（官方 1 · 本地 4）') >= 0, '仓库计数文案应区分官方/本地索引：' + els.repoMeta.textContent);
+  assert(/data-repo="tailscaled-next"[^>]*>重装<\/button>/.test(els.repoList.innerHTML), '已安装的本地索引模块即使版本与索引不同也应显示重装：' + els.repoList.innerHTML);
+  assert(/data-repo="dualwifi"[^>]*>安装<\/button>/.test(els.repoList.innerHTML), '未安装的本地索引模块仍显示安装');
+  assert(/data-repo="old_mod"[^>]*>安装<\/button>/.test(els.repoList.innerHTML), '官方索引已装但目标版本不同的模块仍显示安装');
+  // 同 id 不同名并存：zygisksu 官方 Zygisk Next 与本地 NeoZygisk 两行都显示，状态按名称归因
+  assert(els.repoList.innerHTML.indexOf('NeoZygisk') >= 0 && els.repoList.innerHTML.indexOf('Zygisk Next') >= 0, '同 id 不同名两模块应同时展示：' + els.repoList.innerHTML);
+  assert(els.repoList.innerHTML.indexOf('未安装 · 同 id 已装 Zygisk Next') >= 0, '本地 NeoZygisk 应标注同 id 已装 Zygisk Next：' + els.repoList.innerHTML);
+  assert(/data-repo="zygisksu" data-repo-name="NeoZygisk" data-repo-src="local"[^>]*>安装<\/button>/.test(els.repoList.innerHTML), '本地 NeoZygisk 应显示安装（含来源/名称属性）');
+  assert(/data-repo="zygisksu" data-repo-name="Zygisk Next" data-repo-src="official"[^>]*>重装<\/button>/.test(els.repoList.innerHTML), '官方 Zygisk Next 应独立显示重装');
+  function repoClick(id, name, src){
+    els.repoList.dispatch('click', { target: { getAttribute: k => ({'data-repo':id,'data-repo-name':name,'data-repo-src':src}[k] || null), parentNode: els.repoList } });
+  }
+  repoClick('zygisksu','NeoZygisk','local');
+  await wait(20);
+  assert(els.modal.hidden === false && els.mBody.innerHTML.indexOf('同 id 另一模块已装') >= 0 && els.mBody.innerHTML.indexOf('Zygisk Next') >= 0, '安装同 id 另一变体应提示替换冲突：' + els.mBody.innerHTML);
+  assert(els.mUpdate.textContent === '确认替换安装', '同 id 已装另一变体时按钮应为确认替换安装：' + els.mUpdate.textContent);
+  els.mLater.click();
+  repoClick('zygisksu','Zygisk Next','official');
+  await wait(20);
+  assert(els.mBody.innerHTML.indexOf('官方 Zygisk 实现') < 0 && els.mBody.innerHTML.indexOf('已装 v1.0.0') >= 0, '官方 Zygisk Next 确认框应显示自身已装状态：' + els.mBody.innerHTML);
+  assert(els.mUpdate.textContent === '确认重装', '官方 Zygisk Next 同版本应显示确认重装：' + els.mUpdate.textContent);
+  els.mLater.click();
+  // 选本地 NeoZygisk 确认安装：参数携带本地选择与名称编码，不会误装官方同 id 模块
+  repoClick('zygisksu','NeoZygisk','local');
+  await wait(20);
+  els.mUpdate.click();
+  await wait(220);
+  assert(calls.some(c => c.indexOf('spawn repo-install zygisksu~l~TmVvWnlnaXNr ') >= 0), '本地变体安装应携带 id~l~base64(name)：' + calls.slice(-8).join('|'));
+  assert(els.scriptDone.innerHTML.indexOf('已安装 NeoZygisk') >= 0, '脚本页应显示 NeoZygisk 安装成功：' + els.scriptDone.innerHTML);
+  els.scriptBack.click();
+  await wait(30);
+
+  assert(els.repoMeta.textContent.indexOf('索引 8 个模块（官方 3 · 本地 5）') >= 0, '仓库计数文案应区分官方/本地索引：' + els.repoMeta.textContent);
   {
     const ht = els.repoList.innerHTML;
     const posDw = ht.indexOf('双频并联'), posDemo = ht.indexOf('演示模块'), posSelf = ht.indexOf('Module Updater');
@@ -299,6 +371,13 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert(calls.length === n2 && els.repoList.innerHTML.indexOf('没有匹配的模块') >= 0, '仓库筛选零调用且空态');
   els.repoSearch.value = '演示'; els.repoSearch.dispatch('input', {});
   await wait(140);
+  // 仓库降级：目标版本号低于已装版本时提示降级，手动确认后仍允许安装
+  els.repoList.dispatch('click', { target: { getAttribute: () => 'old_mod', parentNode: els.repoList } });
+  await wait(30);
+  assert(els.modal.hidden === false && els.mBody.innerHTML.indexOf('降级安装') >= 0, '仓库降级安装应提示：' + els.mBody.innerHTML);
+  assert(els.mUpdate.textContent === '仍要降级安装', '仓库降级安装按钮应明确提示：' + els.mUpdate.textContent);
+  els.mLater.click();
+  assert(els.modal.hidden === true, '取消降级应关闭确认弹窗');
   // 点击安装 → 立即确认弹窗（展示已装/待重启）→ repo-install（不再先阻塞 resolve）
   els.repoList.dispatch('click', { target: { getAttribute: () => 'demo_mod', parentNode: els.repoList } });
   await wait(40);
@@ -307,7 +386,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert(!calls.some(c => c.indexOf("' repo resolve") >= 0), '确认前不应先调 repo resolve');
   els.mUpdate.click();
   await wait(40);
-  assert(calls.some(c => c.indexOf('spawn repo-install demo_mod ') >= 0), '确认后应启动 repo-install');
+  assert(calls.some(c => c.indexOf('spawn repo-install demo_mod~o~5ryU56S65qih5Z2X ') >= 0), '确认后应启动 repo-install（携带官方来源与名称）：' + calls.join('|'));
   assert(els.panelUpdate.hidden === false && els.scriptPanel.hidden === false, '仓库安装应切到统一安装脚本页');
   assert(els.scriptLog.hidden === false && els.scriptLog.textContent.indexOf('[1/4]') >= 0, '仓库安装运行中应实时显示脚本日志：' + els.scriptLog.textContent);
   await wait(130);
@@ -319,6 +398,37 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   els.scriptBack.click();
   await wait(40);
   assert(els.scriptPanel.hidden === true && els.heroCard.hidden === false && els.list.hidden === false, '返回更新页应恢复普通视图');
+  // 仓库安装失败：下载失败 / 安装失败分别报错；右下角变为警示色「重试」按钮，点击重试失败操作
+  repoFailNext = 'dl';
+  els.repoList.dispatch('click', { target: { getAttribute: () => 'demo_mod', parentNode: els.repoList } });
+  await wait(30);
+  els.mUpdate.click();
+  await wait(220);
+  assert(els.scriptDone.innerHTML.indexOf('下载失败 · 演示模块') >= 0 && els.scriptDone.innerHTML.indexOf('安装失败') < 0, '下载失败应报下载失败而非安装失败：' + els.scriptDone.innerHTML);
+  assert(els.scriptEvents.innerHTML.indexOf('下载失败 · 演示模块') >= 0 && els.scriptEvents.innerHTML.indexOf('安装失败') < 0, '事件列表应显示下载失败：' + els.scriptEvents.innerHTML);
+  assert(els.rebootFab.hidden === false && els.rebootLabel.textContent === '重试' && els.rebootFab.getAttribute('data-act') === 'retry', '下载失败后右下角应显示重试按钮：' + els.rebootLabel.textContent);
+  const nRetry = calls.length;
+  els.rebootFab.click();
+  await wait(240);
+  assert(calls.slice(nRetry).some(c => c.indexOf('spawn repo-install demo_mod~o~5ryU56S65qih5Z2X ') >= 0), '点击重试应再次启动 repo-install：' + calls.slice(nRetry).join('|'));
+  assert(els.scriptDone.innerHTML.indexOf('已安装 演示模块') >= 0, '重试成功后应显示已安装：' + els.scriptDone.innerHTML);
+  assert(els.rebootFab.getAttribute('data-act') === 'reboot' && els.rebootLabel.textContent === '软重启', '重试成功后应恢复软重启按钮：' + els.rebootLabel.textContent);
+  els.scriptBack.click();
+  await wait(40);
+  // 安装失败：报安装失败，不得混入下载失败文案；同样提供重试
+  repoFailNext = 'inst';
+  els.repoList.dispatch('click', { target: { getAttribute: () => 'demo_mod', parentNode: els.repoList } });
+  await wait(30);
+  els.mUpdate.click();
+  await wait(220);
+  assert(els.scriptDone.innerHTML.indexOf('安装失败 · 演示模块') >= 0 && els.scriptDone.innerHTML.indexOf('下载失败') < 0, '安装失败应报安装失败而非下载失败：' + els.scriptDone.innerHTML);
+  assert(els.scriptEvents.innerHTML.indexOf('安装失败 · 演示模块') >= 0, '事件列表应显示安装失败：' + els.scriptEvents.innerHTML);
+  assert(els.rebootFab.hidden === false && els.rebootLabel.textContent === '重试' && els.rebootFab.getAttribute('data-act') === 'retry', '安装失败后右下角应显示重试按钮：' + els.rebootLabel.textContent);
+  els.rebootFab.click();
+  await wait(240);
+  assert(els.scriptDone.innerHTML.indexOf('已安装 演示模块') >= 0 && els.rebootLabel.textContent === '软重启', '安装失败重试成功后应恢复软重启按钮：' + els.scriptDone.innerHTML + ' / ' + els.rebootLabel.textContent);
+  els.scriptBack.click();
+  await wait(40);
   // 设置页：镜像测速调用一次且不阻塞
   await wait(50);
   els.tabSettings.click();
@@ -327,7 +437,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert(calls.length === n3, '设置页打开零调用');
   // 镜像测试走 spawn+poll 后台任务，不阻塞 WebView；结果时间显示绝对日期时分
   els.mirrorTest.click();
+  assert(els.tabSettings.classList.contains('busy'), '镜像测试中设置页签应显示忙碌圆点');
+  assert(els.mirrorResults.innerHTML.indexOf('正在测速镜像') >= 0 && els.mirrorResults.innerHTML.indexOf('spin') >= 0, '镜像测试应显示统一加载行');
   await wait(260);
+  assert(!els.tabSettings.classList.contains('busy'), '镜像测试结束后设置页签忙碌圆点应消失');
+  assert(els.mirrorResults.innerHTML.indexOf('mirror-row fade-up') >= 0, '镜像结果行应播放统一出现动效');
   assert(calls.some(c => c.indexOf('spawn mirrors-test ') >= 0), '镜像测试应 spawn 后台任务');
   assert(!calls.some(c => c.indexOf("' mirrors test") >= 0), '镜像测试不应同步执行长命令');
   assert(els.mirrorResults.innerHTML.indexOf('gh-proxy') >= 0, '镜像结果应渲染 gh-proxy');
@@ -370,6 +484,18 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert(els.dnMsg.textContent.indexOf('已存到 相册/Pictures/ModuleUpdater-donate.png') >= 0, '保存成功应提示目标路径：' + els.dnMsg.textContent);
   els.dnClose.click();
   assert(els.dnModal.hidden === true, '关闭按钮应关闭捐赠弹层');
+  // 更新全部滚动事件：下载完成→安装成功用后者替换，同一模块不重复堆叠；PENDING=0 时不显示重启按钮
+  rebootPending = 0;
+  els.update.click();
+  await wait(45);
+  assert(els.scriptEvents.innerHTML.indexOf('下载完成 · mod_a') >= 0 && els.scriptEvents.innerHTML.indexOf('下载完成 · mod_b') >= 0, '更新中应先显示下载完成：' + els.scriptEvents.innerHTML);
+  await wait(120);
+  assert(els.scriptEvents.innerHTML.indexOf('安装成功 · mod_a') >= 0 && els.scriptEvents.innerHTML.indexOf('下载完成 · mod_a') < 0, '安装成功应替换对应下载完成：' + els.scriptEvents.innerHTML);
+  assert(els.scriptEvents.innerHTML.indexOf('下载完成 · mod_b') >= 0, '未安装完成的模块仍保留下载完成：' + els.scriptEvents.innerHTML);
+  await wait(140);
+  assert(els.scriptEvents.innerHTML.split('安装成功 · mod_a').length - 1 === 1 && els.scriptEvents.innerHTML.indexOf('下载完成 · mod_a') < 0, '最终事件列表同一模块只保留安装成功：' + els.scriptEvents.innerHTML);
+  assert(els.rebootFab.hidden === true, '全部热安装/无待重启（PENDING=0）时不应显示重启按钮');
+  rebootPending = 1;
   // 点击右下角重启按钮：调用 mu reboot，显示正在软重启并禁用按钮
   els.rebootFab.click();
   await wait(80);

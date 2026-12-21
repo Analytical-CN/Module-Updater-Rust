@@ -24,3 +24,8 @@ hook/build/
 
 # 临时验证目录
 temp/
+
+# 发版工程状态与构建产物（规范 §4；不纳入提交，避免工作区变脏/HEAD 漂移）
+release/.framework/
+release/version-state/
+release/build/

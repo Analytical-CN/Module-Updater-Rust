@@ -2,6 +2,38 @@
 
 本文件记录各版本面向用户的变化。Release 页面只展示对应版本的条目与安装校验信息；用法与功能概览见 [README](README.md)，技术细节见 [rust/README.md](rust/README.md)。
 
+## [beta1005] - 2026-12-22
+
+### 修复
+
+- **更新滚动事件去重**：更新全部事件列表按模块只保留最新状态，安装成功/失败直接替换该模块此前的下载完成/失败行，不再同一模块堆叠两条；完整过程仍保留在执行日志。
+- **待重启判定收紧**：暂存清单的版本与 versionCode 与当前已装 module.prop 完全一致（同版本热安装/重装残留）时不算待重启；仓库列表不再显示假「待重启」，`PENDING=0` 时更新成功后不显示重启按钮。
+- **模块仓库本地索引重装文案**：本地索引（`repo-indexes/*.conf`）条目只要对应 id 已安装，无论已装版本与索引版本是否一致，按钮都显示「重装」（有待重启版本时仍为「重新安装」）；官方索引保持同版本「重装」、不同版本「安装」。
+- **界面同类动效与忙碌态统一**：结果列表（更新检测、脚本事件、仓库列表、本地扫描结果、镜像测速）新条目与完成横幅统一使用 fade-up 入场，并做去重避免轮询/筛选重播；更新/安装/设置三个页签统一显示脉冲忙碌圆点，首页状态点与顶栏状态徽标忙碌时同样脉冲；脚本页运行中徽标、仓库加载/刷新与安装、镜像测速、README 读取统一使用 spinner，本地扫描有结果后在列表底部显示与更新页一致的加载行；下拉菜单与自定义镜像源面板展开统一入场动效。
+- **自动更新防降级**：自动链路（静默更新 / 自动安装 / Hook / Action）只接受 `versionCode` 严格高于当前已装版本的包，同版本或更低版本直接跳过；手动本地安装与仓库安装降级时，确认弹窗会标注「降级」并把按钮改为「仍要降级安装」，确认后才执行。
+- **热安装开发构建保护**：热安装包内写入 `dev_build` 标记；扫描结果缓存若早于该标记或与本地已装版本不一致就丢弃复用重新扫描，避免热安装后打开 WebUI 被旧缓存或同号 Release 覆盖。
+- **失败原因分开报**：模块仓库安装/更新时，解析地址或下载失败报「下载失败」并附原因（`ZIPINSTALL` 新增 `DLFAIL` 状态与原因列），KernelSU 安装器/S 脚本失败才报「安装失败」；更新完成摘要也分别统计下载失败与安装失败数量，不再把下载失败显示成安装失败。
+- **失败后右下角变「重试」**：安装/更新结束时若失败，右下角悬浮按钮由重启切换为警示色「重试」按钮（循环箭头图标 + 红色底），点击重新执行失败的操作（仓库模块 / 本地失败的 zip / 更新全部）；只有成功且确有 `PENDING>0` 待重启模块时才显示软重启 / 重启按钮。
+
+### 变更
+
+- **同 id 不同名模块并存（Zygisk Next / NeoZygisk）**：模块身份改为 `(id, 归一化名称)`（忽略空白/标点/大小写）——同 id 同名才合并（本地索引仍优先覆盖官方），同 id 不同名视为两个模块同时展示（官方 `zygisksu`=Zygisk Next 与本地 `zygisksu`=NeoZygisk 均在模块仓库列出）。已装/待重启按变体名称归因（同 id 多变体时名称匹配当前行才显示已装/待重启，单候选仍按 id 归因），另一变体已装/待重启时条目显示互斥提示，确认框提示将替换该变体。仓库安装按条目来源与名称精确选择（`<id>~l~<base64(name)>` / `<id>~o~<base64(name)>`，旧 `<id>` 兼容），不会把官方 Zygisk Next 与本地 NeoZygisk 装错；`repo list` 新增第 15/16 列（同 id 已装/待重启的其它变体名称）。
+- **输出协议单一事实源与契约测试**：新增 `rust/src/protocol.rs`，更新/安装/仓库/扫描输出的全部 TSV 标签与行构造集中一处；`test/fixtures/protocol_stream.txt` 为 Rust 写入端与页面解析共用的契约样例，Rust 单测与 `test/protocol_contract_test.js` 两侧同时校验，改协议会直接触发测试失败。
+- **本地扫描动作拆分**：`scan_zips.rs` 只保留扫描与清单输出，批量安装/移动/删除/README 等动作移入 `zip_actions.rs`，输出改走协议构造函数（命令与行为不变）。
+- **模块仓库后台预热本地索引缓存**：进入模块仓库页并加载列表后，后台异步调用 `mu repo warm 1800` 刷新过期（默认 30 分钟 TTL）的本地索引 `json=`/`gh=` 动态源缓存，不阻塞首屏、不显示加载态；有刷新时约 5.6 秒后静默更新列表。CLI 可手动执行；未过期时命令立即返回 `WARM fresh`，不会触发网络。
+- **社区索引扩充**：`community.conf` 新增 Zygisk Assistant（v2.1.4）、bindhosts（v2.1.5）、Play Integrity Fork（v19）、AlwaysStrong（v1.0.6.1，GitLab 源直连）、HMA-OSS（oss-179，外部清单直连）；简介注明 Play Integrity 方案互斥与 AlwaysStrong 安装时移除冲突模块。`no-updatejson-github.conf` 不变。
+- **更新与仓库结构拆分**：`repo.rs` 拆为 `repo/{mod,json,local,resolve,official,install}.rs`；`cmd_scan.rs` 只留 `check`，更新流水线迁 `update_run.rs`；新增 `update_policy.rs` 纯策略模块并补 `cargo test` 单测（状态归类/重试/防降级/下载动作/阶段）；删除旧死代码；热安装会清理旧 `*.builtin` 与中断残留临时文件；`probe` 新增 `fastest_valid`/`max_valid_by` 复用并补单测。
+- **WebUI 协议解析收敛**：输出流日志/进度/事件合并到 `parseOutStream` 单入口；已装与目标版本字符串相同时不再因上游 manifest/versionCode 口径差异误报降级。
+- **统一动态探测引擎 `probe.rs`**：全仓镜像并发探测/超时/取消/直连回退/排序收敛到唯一实现；镜像稳定 ID 使用 `mirrors.conf` 名称列，模板运行期展开，索引与缓存不写镜像域名。`pick_fetch`、`fetch_manifest_url`、`fetch_gh_release_info`、`pick_open_url`、`rank_download_urls`、`download_via_mirrors` 的 HEAD 排序与镜像测速全部改为调用同一引擎（各自只传校验器与 `FirstValid`/`WaitAll` 策略），删除旧的五套并发探测循环与死代码。
+- **统一解析缓存协议**：`MU_REPO_ZIP.manifests` 统一为 6 列 `key / version / versionCode / zipUrl / fetched / mirrorId`，key 统一 `json:<update.json 地址>` / `gh:<owner>/<repo>`；旧版裸 URL key 读取时自动迁移；`mirrorId` 仅记录最近获胜镜像供溯源，不参与索引配置。
+- **无 updateJson 的 GitHub 仓库索引源 `gh=`**：本地索引新增 `gh=<owner>/<repo>` 来源。`repo refresh` 经当前镜像模式轻量请求最新 Release（不下载资产 zip），取最新标签并自动选出 zip 资产地址（排除 debug，优先 release/arm64/module）写入清单缓存；`repo list` 仍零网络，静态 version/versionCode 仅在标签一致时兜底、标签变化后版本号列清空避免误判降级；安装解析实时取最新地址、离线回退缓存。索引中只写原始 GitHub 地址（api.github.com / github.com），镜像前缀由运行期镜像表动态展开。
+- **新增随包索引**：`repo-indexes/no-updatejson-github.conf`（无 updateJson 的 GitHub 仓库：SUSFS Guard LKM、ZN-AuditPatch）与 `repo-indexes/community.conf`（自带 updateJson 的社区推荐：NeoZygisk）；`build/pack.py` 一并打包。
+- **安装脚本外部下载可达性**：安装模块时通过 PATH 垫片包装安装脚本调用的 `curl`/`wget`（不改脚本、不改内容）：自动注入 IPv4 与连接/低速断流超时；GitHub / GitHubusercontent 地址按当前镜像模式并发 HEAD 选最快，失败逐级回退直连，非 GitHub 地址直连；stderr 输出 `[net]` 日志，安装页实时可见下载路由；安装前静态扫描安装脚本中的联网地址并在日志提示。仅覆盖通过 PATH 调用的 `curl`/`wget`，绝对路径、`busybox wget`、python/git 不受影响，不触碰 TLS。
+- **本地索引清单缓存**：`repo-indexes/*.conf` 的 `json=` 条目改为经镜像解析并写入 `MU_REPO_ZIP.manifests` 缓存：「刷新索引」并发刷新全部清单源（失败保留旧缓存），安装解析时同步更新缓存；`repo list` 仍只读缓存、零网络请求，版本列优先显示缓存版本、无缓存时用索引静态列兜底。
+- **推荐索引去硬编码**：随包 `author.conf` 的 Module Updater 改用自身仓库 `update.json` 清单源，ChargeBoost 按机型改用 Release 最新 `update_charge_boost_<机型>.json`，DualWifi 与 Tailscaled Next 使用 `zip=` 直链（固定 beta1003 包，不再动态探测清单）；`release_bump.sh` 只同步自身行兜底 version/versionCode，不再写死自身 zip 地址，避免 Release 改名/旧包删除后索引 404；热安装会清旧清单缓存，避免升级后仓库页显示旧版本。
+- **清单抓取策略**：并发请求镜像时汇总结果取 versionCode 最大者（避免个别代理缓存旧清单抢先），短超时（≤4s）失败再直连兜底。
+- **发版与上传链合规重构**：发版由框架统一编排（基线/通道游标、无变更指纹跳过、产物哈希与 dev 验证记录、一次本地提交、推送设备热安装与校验）；上传只提升已验证产物，按授权、溯源、git-sync、草稿 Release、资产上传、校验、发布分步执行，tag 由框架创建，避免重复构建、空版本与误发布。
+
 ## [beta1004] - 2026-12-20
 
 ### 修复
@@ -54,6 +86,7 @@
 - 四段式自动更新选项、LSPosed Hook 触发、开机后检查一次、等待重启检测与重启按钮。
 - 统一安装脚本页面、安装日志实时输出与双阈值超时、README 预览。
 
+[beta1005]: https://github.com/Analytical-CN/Module-Updater-Rust/releases/tag/vRelease1005
 [beta1004]: https://github.com/Analytical-CN/Module-Updater-Rust/releases/tag/beta1004
 [beta1003]: https://github.com/Analytical-CN/Module-Updater-Rust/releases/tag/beta1003
 [beta1002]: https://github.com/Analytical-CN/Module-Updater-Rust/releases/tag/beta1002

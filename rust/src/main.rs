@@ -19,15 +19,21 @@ mod install;
 mod lock;
 mod manifest;
 mod mirrors;
+mod net_shim;
 mod options;
+mod probe;
+mod protocol;
 mod reboot;
 mod repo;
 mod scan;
 mod scan_zips;
 mod state;
 mod support;
+mod update_policy;
+mod update_run;
 mod util;
 mod zip;
+mod zip_actions;
 
 use std::path::Path;
 
@@ -50,6 +56,10 @@ fn run() -> i32 {
         .file_name()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_default();
+    // 安装子进程网络垫片：以 curl / wget 名称调用时进入包装模式（不依赖子命令参数）
+    if base == "curl" || base == "wget" {
+        return net_shim::run(&base, &raw[1..]);
+    }
     let stem = base.strip_suffix(".sh").unwrap_or(&base).replace('_', "-");
 
     const KNOWN: &[&str] = &[
@@ -149,31 +159,32 @@ fn run() -> i32 {
         "zips-readme" => {
             let paths = ctx::Paths::detect();
             let idx = args.first().map(String::as_str).unwrap_or("");
-            scan_zips::cmd_zips_readme(&paths, idx)
+            zip_actions::cmd_zips_readme(&paths, idx)
         }
         "install-zips" => {
             let paths = ctx::Paths::detect();
             let csv = args.first().map(String::as_str).unwrap_or("");
             let mut c = ctx::Ctx::new();
-            scan_zips::cmd_install_zips(&paths, csv, &mut c)
+            zip_actions::cmd_install_zips(&paths, csv, &mut c)
         }
         "move-zips" => {
             let paths = ctx::Paths::detect();
             let csv = args.first().map(String::as_str).unwrap_or("");
             let mut c = ctx::Ctx::new();
-            scan_zips::cmd_move_zips(&paths, csv, &mut c)
+            zip_actions::cmd_move_zips(&paths, csv, &mut c)
         }
         "delete-zips" => {
             let paths = ctx::Paths::detect();
             let csv = args.first().map(String::as_str).unwrap_or("");
             let mut c = ctx::Ctx::new();
-            scan_zips::cmd_delete_zips(&paths, csv, &mut c)
+            zip_actions::cmd_delete_zips(&paths, csv, &mut c)
         }
         "repo" => {
             let paths = ctx::Paths::detect();
             match args.first().map(String::as_str).unwrap_or("") {
                 "refresh" => repo::cmd_repo_refresh(&paths),
                 "list" => repo::cmd_repo_list(&paths),
+                "warm" => repo::cmd_repo_warm(&paths, &args[1..]),
                 "install" => {
                     let mut c = ctx::Ctx::new();
                     repo::cmd_repo_install(
@@ -195,7 +206,7 @@ fn run() -> i32 {
                     }
                 }
                 _ => {
-                    eprintln!("用法: repo refresh | list | install <id>");
+                    eprintln!("用法: repo refresh | list | warm [ttl] | install <id>");
                     1
                 }
             }

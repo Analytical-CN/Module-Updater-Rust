@@ -65,7 +65,7 @@ fn emit_out_bounded(out: &mut String, path: &std::path::Path, tail_bytes: usize)
     let mut nonlog: Vec<String> = Vec::new();
     let mut logs: Vec<&str> = Vec::new();
     for l in split_lines(&content) {
-        if l.starts_with("LOG\t") || l.starts_with("ERROR\t") {
+        if crate::protocol::is_log_line(l) {
             logs.push(l);
         } else {
             nonlog.push(l.to_string());
@@ -131,7 +131,7 @@ pub fn cmd_poll(args: &[String]) -> i32 {
             if jp.rc.is_file() {
                 let rc = first_line(&jp.rc);
                 let rc_val = if rc.is_empty() { "1".to_string() } else { rc };
-                out.push_str(&format!("JOB done {}\n", rc_val));
+                out.push_str(&format!("{} done {}\n", crate::protocol::T_JOB, rc_val));
                 out.push_str("OUT\n");
                 if jp.out.is_file() {
                     emit_out_bounded(&mut out, &jp.out, 16 * 1024);
@@ -139,7 +139,7 @@ pub fn cmd_poll(args: &[String]) -> i32 {
                 write_stdout(&out);
                 return 0;
             } else if jp.active.is_file() {
-                out.push_str("JOB running\n");
+                out.push_str(&format!("{} running\n", crate::protocol::T_JOB));
                 // 运行中回传已产生的任务输出（边安装边读取日志；超时/交互提示可实时显示）
                 out.push_str("OUT\n");
                 if jp.out.is_file() {
@@ -150,7 +150,7 @@ pub fn cmd_poll(args: &[String]) -> i32 {
             }
         }
     }
-    out.push_str("JOB none\n");
+    out.push_str(&format!("{} none\n", crate::protocol::T_JOB));
     write_stdout(&out);
     0
 }
@@ -179,7 +179,7 @@ fn reconcile_staged_cache(
     let live_n = live.len() as i64;
     let state_out = if paths.state_file.is_file() {
         let content = read_text(&paths.state_file);
-        if content.contains("phase=done") {
+        if content.contains(crate::protocol::PHASE_DONE) {
             let mut changed = false;
             let mut new_content = String::new();
             for l in split_lines(&content) {
@@ -209,7 +209,8 @@ fn reconcile_staged_cache(
         }
     } else {
         format!(
-            "phase=done\ndone=0\ntotal=0\nupd=0\nerr=0\ninst=0\nfail=0\nstg={}\nts=0\n",
+            "{}\ndone=0\ntotal=0\nupd=0\nerr=0\ninst=0\nfail=0\nstg={}\nts=0\n",
+            crate::protocol::PHASE_DONE,
             if paths.modules_update_dir.is_dir() {
                 live_n
             } else {
@@ -429,7 +430,7 @@ pub fn cmd_spawn(args: &[String]) -> i32 {
         eprintln!("无法启动后台任务: {}", e);
         return 1;
     }
-    println!("SPAWNED");
+    println!("{}", crate::protocol::T_SPAWNED);
     0
 }
 
@@ -453,10 +454,10 @@ pub fn cmd_job(args: &[String]) -> i32 {
             crate::cmd_scan::cmd_update_with(&mut ctx, silent, reuse)
         }
         "scan-zips" => crate::scan_zips::cmd_scan_zips(&paths, &param),
-        "install-zips" => crate::scan_zips::cmd_install_zips(&paths, &param, &mut ctx),
+        "install-zips" => crate::zip_actions::cmd_install_zips(&paths, &param, &mut ctx),
         "repo-install" => crate::repo::cmd_repo_install(&paths, &param, &mut ctx),
-        "move-zips" => crate::scan_zips::cmd_move_zips(&paths, &param, &mut ctx),
-        "delete-zips" => crate::scan_zips::cmd_delete_zips(&paths, &param, &mut ctx),
+        "move-zips" => crate::zip_actions::cmd_move_zips(&paths, &param, &mut ctx),
+        "delete-zips" => crate::zip_actions::cmd_delete_zips(&paths, &param, &mut ctx),
         "mirrors-test" => run_mirrors_test(&mut ctx),
         _ => 2,
     };
@@ -520,7 +521,7 @@ pub fn cmd_options(ctx: &mut Ctx, args: &[String]) -> i32 {
 }
 
 /// 对应 mirrors.sh get|set。
-fn b64_decode(s: &str) -> Option<Vec<u8>> {
+pub(crate) fn b64_decode(s: &str) -> Option<Vec<u8>> {
     let mut out = Vec::new();
     let mut buf: u32 = 0;
     let mut n = 0;

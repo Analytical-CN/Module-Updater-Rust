@@ -96,6 +96,7 @@
   .self-badge.warn{color:var(--warn);background:var(--warn-bg)}
   .self-badge.staged{color:var(--staged);background:var(--staged-bg)}
   .self-badge.err{color:var(--err);background:var(--err-bg)}
+  .self-badge.busy{animation:pulse 1.2s ease-in-out infinite}
   header.app-head .head-meta{display:flex;align-items:center;flex-wrap:wrap;gap:5px 9px;
     margin-top:7px;line-height:1.35}
   .hm-item{display:inline-flex;align-items:baseline;gap:4px}
@@ -125,6 +126,7 @@
   .dot.ok{background:var(--ok);box-shadow:0 0 0 4px var(--ok-bg)}
   .dot.warn{background:var(--warn);box-shadow:0 0 0 4px var(--warn-bg)}
   .dot.err{background:var(--err);box-shadow:0 0 0 4px var(--err-bg)}
+  .dot.busy{animation:pulse 1.2s ease-in-out infinite}
 
   .actions{display:flex;gap:10px;margin-top:var(--sp-4)}
   .btn{appearance:none;border:0;border-radius:var(--r-ctl);height:44px;padding:0 var(--sp-4);
@@ -221,6 +223,12 @@
   .spin{display:inline-block;width:12px;height:12px;border:2px solid var(--sub);
     border-top-color:transparent;border-radius:50%;animation:r .7s linear infinite;flex:none}
   @keyframes r{to{transform:rotate(360deg)}}
+  /* 统一出现动效：结果卡/事件条/横幅共用 fade-up；忙碌徽标内的 spinner 与列表加载一致 */
+  .fade-up{animation:fade-up var(--dur-med) var(--ease-out)}
+  .badge-busy{display:inline-flex;align-items:center;gap:5px}
+  .badge .spin{width:10px;height:10px;border-width:1.5px;border-color:currentColor;border-top-color:transparent}
+  .hint .spin{width:10px;height:10px;border-width:1.5px;vertical-align:-1px;margin-right:4px;color:var(--sub)}
+  #zipScanFoot{margin-top:2px}
 
   .ev{display:flex;align-items:center;gap:9px;background:var(--card);border-radius:var(--r-card);
     padding:11px 14px;margin-bottom:var(--sp-2);font-size:var(--fs-13);box-shadow:var(--shadow-card);
@@ -274,16 +282,21 @@
     white-space:pre-line;word-break:break-word}
   .modal-actions{display:flex;gap:10px;margin-top:18px}
 
-  /* 更新/安装结束后的重启按钮：右下角悬浮弹出（待重启模块 > 0 时出现） */
+  /* 更新/安装结束后的右下角悬浮按钮：成功且待重启模块 > 0 显示重启（软重启/重启）；
+   * 下载失败或安装失败时切换为警示色「重试」按钮，点击再执行一次失败的操作。 */
   .reboot-fab{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:6;
     display:inline-flex;align-items:center;gap:6px;height:46px;padding:0 16px;border:0;
     border-radius:var(--r-pill);background:var(--primary);color:var(--on-primary);
     font-family:inherit;font-size:var(--fs-13);font-weight:700;cursor:pointer;
     box-shadow:0 8px 22px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.18);
     animation:fab-in var(--dur-med) var(--ease-out)}
+  .reboot-fab[data-act="retry"]{background:var(--err);
+    box-shadow:0 8px 22px rgba(211,60,66,.34),inset 0 1px 0 rgba(255,255,255,.18)}
   .reboot-fab:active{transform:scale(.96)}
   .reboot-fab:disabled{opacity:.72;cursor:default}
   .reboot-fab svg{width:17px;height:17px;flex:none}
+  .reboot-fab[data-act="retry"] .fab-ico-reboot{display:none}
+  .reboot-fab:not([data-act="retry"]) .fab-ico-retry{display:none}
   @keyframes fab-in{from{opacity:0;transform:translateY(12px) scale(.94)}to{opacity:1;transform:none}}
 
   #toast{position:fixed;left:50%;bottom:calc(82px + env(safe-area-inset-bottom));
@@ -426,7 +439,8 @@
   .custom-btn[aria-expanded="true"] svg{transform:rotate(180deg)}
   .mode-menu{position:absolute;left:0;top:calc(100% + 5px);width:max(100%,230px);max-width:min(78vw,320px);
     max-height:260px;overflow:auto;background:var(--card);border-radius:12px;padding:4px;z-index:12;
-    box-shadow:0 10px 28px rgba(0,0,0,.22),inset 0 0 0 1px var(--line)}
+    box-shadow:0 10px 28px rgba(0,0,0,.22),inset 0 0 0 1px var(--line);
+    animation:fade-up var(--dur-fast) var(--ease-out)}
   .mode-opt{display:flex;align-items:center;width:100%;appearance:none;border:0;background:transparent;
     color:var(--txt);font-size:var(--fs-13);text-align:left;padding:9px 10px;border-radius:8px;font-family:inherit}
   .mode-opt:active{background:var(--fill)}
@@ -434,7 +448,8 @@
   .mirror-card #mirrorResults:not(:empty){margin-top:4px}
   .mirror-test-info{margin:4px 0 0}
   .mirror-test-info:empty{display:none}
-  .custom-panel{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+  .custom-panel{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);
+    animation:fade-up var(--dur-fast) var(--ease-out)}
   .mirror-card textarea{min-height:96px;margin-top:6px;padding:8px 10px}
   .mirror-card #mirrorMsg{margin-top:4px}
   .mirror-hint{margin-top:6px}
@@ -490,7 +505,7 @@
       <span class="self-badge idle" id="selfBadge" role="status" aria-live="polite">未检测</span>
     </div>
     <div class="head-meta">
-      <span class="hm-item"><span class="hm-k">版本</span><b class="hm-v" id="headVer">beta1004</b><span class="hm-code" id="headCode">(1002)</span></span>
+      <span class="hm-item"><span class="hm-k">版本</span><b class="hm-v" id="headVer">beta1005</b><span class="hm-code" id="headCode">(1002)</span></span>
       <span class="hm-sep" aria-hidden="true"></span>
       <span class="hm-item"><span class="hm-k">作者</span><b class="hm-v">Analytical_CN</b></span>
     </div>
@@ -548,8 +563,9 @@
     <pre id="scriptLog" class="script-log" hidden></pre>
   </div>
 
-  <button type="button" class="reboot-fab" id="rebootFab" hidden aria-label="重启设备">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/></svg>
+  <button type="button" class="reboot-fab" id="rebootFab" data-act="reboot" hidden aria-label="重启设备">
+    <svg class="fab-ico fab-ico-reboot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v8"/><path d="M7.1 6.3a8 8 0 1 0 9.8 0"/></svg>
+    <svg class="fab-ico fab-ico-retry" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/></svg>
     <span id="rebootLabel">重启</span>
   </button>
   </div>
@@ -591,6 +607,7 @@
         <button type="button" class="btn ghost small" id="zipSelectAll">全选可见</button>
       </div>
       <div id="zipList"></div>
+      <div id="zipScanFoot" class="loading-line" role="status" hidden><span class="spin" aria-hidden="true"></span><span id="zipScanFootText"></span></div>
       <div class="instbar" id="instBar" hidden>
         <span id="instInfo"></span>
         <div class="instbar-actions">
@@ -693,7 +710,7 @@
       <div class="about-hero">
         <div class="about-logo"><img src="img/lsp_icon.png" alt="Module Updater LSPosed 模块图标" loading="lazy" decoding="async"></div>
         <div class="about-title">Module Updater</div>
-        <div class="about-ver">beta1004 · Analytical_CN</div>
+        <div class="about-ver">beta1005 · Analytical_CN</div>
         <div class="about-tag">KernelSU 模块中心 · 更新 / 安装 / 扫描 / 镜像 / Hook</div>
       </div>
       <div class="about-group">
@@ -746,9 +763,9 @@
 </main>
 <nav class="tabbar" aria-label="主导航">
   <div class="tabbar-inner" id="tabs" role="tablist" aria-label="功能页">
-    <button type="button" class="tab-btn" id="tabUpdate" role="tab" aria-selected="true" aria-controls="panelUpdate">更新</button>
+    <button type="button" class="tab-btn" id="tabUpdate" role="tab" aria-selected="true" aria-controls="panelUpdate">更新<span class="tab-dot" aria-hidden="true"></span></button>
     <button type="button" class="tab-btn" id="tabInstall" role="tab" aria-selected="false" aria-controls="panelInstall">安装<span class="tab-dot" aria-hidden="true"></span></button>
-    <button type="button" class="tab-btn" id="tabSettings" role="tab" aria-selected="false" aria-controls="panelSettings">设置</button>
+    <button type="button" class="tab-btn" id="tabSettings" role="tab" aria-selected="false" aria-controls="panelSettings">设置<span class="tab-dot" aria-hidden="true"></span></button>
   </div>
 </nav>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -823,7 +840,10 @@ var chgMap={}, mirrorsArr=[], bootCheckOn=false, lspHookOn=false, noInterOn=fals
 var modalAction=null;
 var Z={rows:[], sel:{}, expanded:{}, zipst:null, inst:null, scanning:false, moving:false, deleting:false, lastTiers:'t1,t2', scanMode:'default', filter:'', done:false, itemState:{}};
 var R={list:[], loaded:false, loading:false, filter:'', lastFetch:0, busy:false};
-var MIR={lastAt:0, results:{}};
+var MIR={lastAt:0, results:{}, testing:false};
+/* 出现动效去重：同类结果列表（模块/仓库/本地 zip/事件/镜像测速）只对新出现的条目播放 fade-up，
+ * 避免轮询或筛选重渲染时整列表反复闪动 */
+var animSeenMods={}, animSeenRepo={}, animSeenZip={}, animSeenZipGroup={}, animSeenMirror={}, animSeenHomeEv={};
 var opts={mode:0};
 var firstLoad=true;
 var OPT_NAME=['关闭','仅检查','弹窗询问','自动安装'];
@@ -872,17 +892,36 @@ function renderOpts(){
 var ESC={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return ESC[c]; }); }
 function n(v){ return Number(v)||0; }
-function setText(el,v){ if(el && el.textContent!==v) el.textContent=v; }
+function setText(el,v){ if(el && el.textContent!==v){ el.textContent=v; el._h=null; } }
 function setClass(el,v){ if(el && el.className!==v) el.className=v; }
 /* 按签名跳过重渲染：内容没变不写 innerHTML，保滚动位置、焦点与合成层 */
 function setHTML(el,html){
   if(!el || el._h===html) return false;
   el._h=html; el.innerHTML=html; return true;
 }
+/* 列表条目出现动效：同一 key 注册后短窗口内都带 fade-up，与 done-bar 使用同一动效。
+ * 窗口需覆盖连续轮询：窗口内 HTML 保持一致不反复重建，窗口后去掉类只做一次收尾重渲染，
+ * 避免流式列表每轮整量重放动画，也避免新条目被紧随其后的完成渲染立刻抹掉动画。 */
+function animCls(store,key){
+  key=String(key);
+  var t=store[key];
+  if(t===undefined){ store[key]=Date.now(); return ' fade-up'; }
+  return (Date.now()-t<500) ? ' fade-up' : '';
+}
+/* 后台忙碌页签指示：所有页签同一套脉冲圆点（.tab-btn.busy .tab-dot） */
+function syncTabBusy(){
+  var updBusy=!!busy || !!(S.active&&S.running&&S.kind==='update');
+  var instBusy=!!(Z.scanning||Z.installing||Z.moving||Z.deleting||R.loading||R.busy) ||
+    !!(S.active&&S.running&&(S.kind==='local'||S.kind==='repo'));
+  var setB=function(el,on){ if(!el) return; if(on) el.classList.add('busy'); else el.classList.remove('busy'); };
+  setB(tabUpdateEl, updBusy);
+  setB(tabInstallEl, instBusy);
+  setB(tabSettingsEl, !!MIR.testing);
+}
 function now(){ return Math.floor(Date.now()/1000); }
 
 function emptyHTML(title, desc, act){
-  return '<div class="empty">'+ICON_EMPTY+
+  return '<div class="empty fade-up">'+ICON_EMPTY+
     '<div class="empty-title">'+esc(title)+'</div>'+
     '<div class="empty-desc">'+esc(desc)+'</div>'+
     (act ? '<button type="button" class="btn primary" data-act="'+esc(act)+'">检查更新</button>' : '')+
@@ -948,24 +987,29 @@ function setLogs(lines){
   if(logBox.hidden) logBox.hidden=false;
 }
 
-function parseOutLogs(text){
-  var lines=String(text||'').split('\n'), logs=[];
+function splitTsvLine(line){ return String(line||'').replace(/\r$/,'').split('\t'); }
+/* 统一协议解析：更新/安装/仓库任务输出流一次遍历出 logs + 模块事件 + 进度计数。
+ * 事件按模块只保留最新状态：安装完成/失败替换该模块此前的下载完成/失败行。 */
+function parseOutStream(text){
+  var lines=String(text||'').split('\n'), logs=[], events=[], scan=null,
+      dl={done:0,ok:0,fail:0}, inst={done:0,ok:0,fail:0};
   for(var i=0;i<lines.length;i++){
-    var f=lines[i].replace(/\r$/,'').split('\t');
+    var f=splitTsvLine(lines[i]);
     if(f[0]==='LOG'||f[0]==='ERROR') logs.push(f.slice(1).join('\t'));
+    else if(f[0]==='SCAN' && f.length>=4) scan={total:n(f[1]), upd:n(f[2]), err:n(f[3])};
+    else if(f[0]==='DL' && f.length>=3){
+      dl.done++; if(f[2]==='OK') dl.ok++; else dl.fail++;
+      pushModEvent(events, f[1], f[2]==='OK', f[2]==='OK'?'下载完成':'下载失败');
+    } else if(f[0]==='INSTALL' && f.length>=3 && f[2]!=='START'){
+      inst.done++; if(f[2]==='OK') inst.ok++; else inst.fail++;
+      pushModEvent(events, f[1], f[2]==='OK', f[2]==='OK'?'安装成功':'安装失败');
+    }
   }
-  return logs;
+  return {logs:logs, events:events, scan:scan, dl:dl, inst:inst};
 }
-function parsePipelineProgress(text){
-  var lines=String(text||'').split('\n'), scan=null, dl={done:0,ok:0,fail:0}, inst={done:0,ok:0,fail:0};
-  for(var i=0;i<lines.length;i++){
-    var f=lines[i].replace(/\r$/,'').split('\t');
-    if(f[0]==='SCAN' && f.length>=4) scan={total:n(f[1]), upd:n(f[2]), err:n(f[3])};
-    else if(f[0]==='DL' && f.length>=3){ dl.done++; if(f[2]==='OK') dl.ok++; else dl.fail++; }
-    else if(f[0]==='INSTALL' && f.length>=3 && f[2]!=='START'){ inst.done++; if(f[2]==='OK') inst.ok++; else inst.fail++; }
-  }
-  return {scan:scan, dl:dl, inst:inst};
-}
+function parseOutLogs(text){ return parseOutStream(text).logs; }
+function parsePipelineProgress(text){ var r=parseOutStream(text); return {scan:r.scan, dl:r.dl, inst:r.inst}; }
+function parseUpdateEvents(out){ return parseOutStream(out).events; }
 function setScriptLog(text){
   if(!scriptLogEl) return;
   var t=String(text||'');
@@ -978,11 +1022,12 @@ function renderScriptEvents(events){
   if(!scriptEventsEl) return;
   if(!events || !events.length){ scriptEventsEl.hidden=true; scriptEventsEl.innerHTML=''; return; }
   var h='';
+  if(!S.evSeen) S.evSeen={};
   for(var i=0;i<events.length;i++){
     var e=events[i];
-    h+='<div class="ev'+(e[1]?'':' ev-err')+'"><span class="ev-dot"></span>'+esc(e[2]+' · '+(e[3]||e[0]))+'</div>';
+    h+='<div class="ev'+(e[1]?'':' ev-err')+animCls(S.evSeen,i+'|'+e[0]+'|'+e[2]+'|'+(e[3]||''))+'"><span class="ev-dot"></span>'+esc(e[2]+' · '+(e[3]||e[0]))+'</div>';
   }
-  scriptEventsEl.innerHTML=h; scriptEventsEl.hidden=false;
+  scriptEventsEl.innerHTML=h; scriptEventsEl._h=null; scriptEventsEl.hidden=false;
 }
 /* 统一安装脚本页：本地安装 / 模块仓库安装 / 更新安装全部调用本页面 */
 /* ---- 关于 / 支持开发：捐赠二维码沿用原图，独立弹层展示 ---- */
@@ -1002,23 +1047,32 @@ function openDonate(milestone){
   if(dnModalEl) dnModalEl.hidden=false;
 }
 function closeDonate(){ if(dnModalEl) dnModalEl.hidden=true; }
-/* 重启按钮：与 KernelSU 管理器同一原则——越狱/晚加载模式（late_load 或无法确认）软重启
- * （ksud soft-reboot，重启用户空间并应用模块、保留 root）；普通模式硬重启（svc power reboot）。 */
+/* 右下角悬浮按钮：与 KernelSU 管理器同一原则——越狱/晚加载模式（late_load 或无法确认）软重启
+ * （ksud soft-reboot，重启用户空间并应用模块、保留 root）；普通模式硬重启（svc power reboot）。
+ * 下载失败/安装失败时改为警示色「重试」按钮（data-act=retry），点击重新执行失败的操作。 */
+var fabAct='reboot', retryAction=null;
 function hideRebootFab(){
-  if(rebootFabEl){ rebootFabEl.hidden=true; rebootFabEl.disabled=false; }
+  retryAction=null; fabAct='reboot';
+  if(rebootFabEl){ rebootFabEl.hidden=true; rebootFabEl.disabled=false; rebootFabEl.setAttribute('data-act','reboot'); }
+}
+function resetRetryFab(){
+  retryAction=null; fabAct='reboot';
+  if(rebootFabEl) rebootFabEl.setAttribute('data-act','reboot');
+  if(rebootLabelEl) setText(rebootLabelEl, rebootMode==='soft' ? '软重启' : '重启');
 }
 function applyRebootMode(text){
   var map=parseKV(text||'');
   rebootMode=(map.REBOOT==='soft') ? 'soft' : 'hard';
-  if(rebootLabelEl) setText(rebootLabelEl, rebootMode==='soft' ? '软重启' : '重启');
+  if(fabAct==='reboot' && rebootLabelEl) setText(rebootLabelEl, rebootMode==='soft' ? '软重启' : '重启');
   if(rebootFabEl){
     rebootFabEl.setAttribute('data-mode', rebootMode);
     rebootFabEl.setAttribute('aria-label', rebootMode==='soft' ? '软重启（保留 Root 并应用模块）' : '重启设备');
   }
 }
 function refreshRebootFab(){
+  if(fabAct==='retry') return;
   exec("'"+MU+"' reboot-info", function(r){
-    if(r.errno!==0) return;
+    if(r.errno!==0 || fabAct==='retry' || S.running) return;
     var map=parseKV(r.stdout||'');
     applyRebootMode(r.stdout||'');
     if(rebootFabEl && !rebootBusy){
@@ -1027,8 +1081,24 @@ function refreshRebootFab(){
     }
   }, 6000);
 }
+function showRetryFab(fn){
+  if(typeof fn!=='function') return;
+  retryAction=fn; fabAct='retry'; rebootBusy=false;
+  if(rebootLabelEl) setText(rebootLabelEl,'重试');
+  if(rebootFabEl){
+    rebootFabEl.hidden=false; rebootFabEl.disabled=false;
+    rebootFabEl.setAttribute('data-act','retry');
+    rebootFabEl.setAttribute('aria-label','重试上次失败的操作');
+  }
+}
+function doFabRetry(){
+  if(fabAct!=='retry' || typeof retryAction!=='function' || rebootBusy) return;
+  var fn=retryAction;
+  hideRebootFab();
+  try{ fn(); }catch(e){ toast('重试启动失败：'+e, true); }
+}
 function doReboot(){
-  if(rebootBusy) return;
+  if(rebootBusy || fabAct!=='reboot') return;
   rebootBusy=true;
   var soft=(rebootMode==='soft');
   if(rebootLabelEl) setText(rebootLabelEl, soft ? '正在软重启…' : '正在重启…');
@@ -1047,44 +1117,41 @@ function doReboot(){
 }
 function openScriptView(title, sub){
   hideRebootFab();
-  S.active=true; S.running=true; S.title=title||'安装脚本'; S.t0=Date.now(); S.logs=[]; S.events=[];
+  S.active=true; S.running=true; S.title=title||'安装脚本'; S.t0=Date.now(); S.logs=[]; S.events=[]; S.evSeen={};
   if(heroCardEl) heroCardEl.hidden=true;
   if(listHeadEl) listHeadEl.hidden=true;
   if(listEl) listEl.hidden=true;
   if(logBox) logBox.hidden=true;
   if(doneBar) doneBar.hidden=true;
-  if(scriptPanelEl) scriptPanelEl.hidden=false;
+  if(scriptPanelEl){ scriptPanelEl.hidden=false; scriptPanelEl.setAttribute('aria-busy','true'); }
   if(scriptTitleEl) setText(scriptTitleEl, S.title);
   if(scriptSubEl) setText(scriptSubEl, sub||'正在安装…');
-  if(scriptBadgeEl){ setClass(scriptBadgeEl,'badge s-update'); setText(scriptBadgeEl,'进行中'); }
+  if(scriptBadgeEl){ scriptBadgeEl.className='badge s-update badge-busy'; scriptBadgeEl.innerHTML='<span class="spin" aria-hidden="true"></span>进行中'; }
   if(scriptDoneEl) scriptDoneEl.hidden=true;
-  if(scriptEventsEl){ scriptEventsEl.hidden=true; scriptEventsEl.innerHTML=''; }
+  if(scriptEventsEl){ scriptEventsEl.hidden=true; scriptEventsEl.innerHTML=''; scriptEventsEl._h=null; }
   setScriptLog('');
   if(scriptBackEl) scriptBackEl.hidden=true;
   setTab('update');
+  syncTabBusy();
 }
 function updateScriptSub(txt){ if(S.active&&S.running&&txt) setText(scriptSubEl, txt); }
-function parseUpdateEvents(out){
-  var lines=String(out||'').split('\n'), ev=[], seen={};
-  for(var i=0;i<lines.length;i++){
-    var f=lines[i].replace(/\r$/,'').split('\t');
-    if(f[0]==='DL' && f.length>=3 && !seen['D'+f[1]+f[2]]){
-      seen['D'+f[1]+f[2]]=1; ev.push([f[1], f[2]==='OK', f[2]==='OK'?'下载完成':'下载失败']);
-    } else if(f[0]==='INSTALL' && f.length>=3 && f[2]!=='START' && !seen['I'+f[1]+f[2]]){
-      seen['I'+f[1]+f[2]]=1; ev.push([f[1], f[2]==='OK', f[2]==='OK'?'安装成功':'安装失败']);
-    }
+/* 更新流水线事件按模块保留最新状态：安装完成/失败直接替换该模块此前的下载完成/失败行，
+ * 同一模块只占一行，避免「下载完成」与「安装成功」重复堆叠（完整过程仍保留在执行日志）。 */
+function pushModEvent(events, id, ok, text){
+  for(var i=events.length-1;i>=0;i--){
+    if(events[i][0]===id){ events[i]=[id, !!ok, text]; return; }
   }
-  return ev;
+  events.push([id, !!ok, text]);
 }
 function updateScriptFromOut(out){
   if(!S.active) return;
-  var logs=parseOutLogs(out);
-  if(logs.length){ S.logs=logs; setScriptLog(logs.slice(-220).join('\n')); }
-  var ev=parseUpdateEvents(out);
-  if(ev.length){ S.events=ev; renderScriptEvents(ev); }
+  var r=parseOutStream(out);
+  if(r.logs.length){ S.logs=r.logs; setScriptLog(r.logs.slice(-220).join('\n')); }
+  if(r.events.length){ S.events=r.events; renderScriptEvents(r.events); }
 }
-function finishScriptView(summary, kind, events, logs, ms){
+function finishScriptView(summary, kind, events, logs, ms, retryFn){
   S.running=false;
+  if(scriptPanelEl) scriptPanelEl.setAttribute('aria-busy','false');
   if(scriptBadgeEl){
     var bc=kind==='err'?'s-err':(kind==='warn'?'s-update':'s-latest');
     setClass(scriptBadgeEl,'badge '+bc);
@@ -1102,11 +1169,14 @@ function finishScriptView(summary, kind, events, logs, ms){
     scriptDoneEl.hidden=false;
   }
   if(scriptBackEl) scriptBackEl.hidden=false;
-  refreshRebootFab();
+  /* 下载失败/安装失败：右下角改为「重试」按钮（再次执行失败的操作）；成功才检查待重启并显示重启按钮 */
+  if(typeof retryFn==='function') showRetryFab(retryFn);
+  else { resetRetryFab(); refreshRebootFab(); }
+  syncTabBusy();
 }
 function closeScriptView(){
   S.active=false; S.running=false;
-  if(scriptPanelEl) scriptPanelEl.hidden=true;
+  if(scriptPanelEl){ scriptPanelEl.hidden=true; scriptPanelEl.setAttribute('aria-busy','false'); }
   if(heroCardEl) heroCardEl.hidden=false;
   if(listHeadEl) listHeadEl.hidden=false;
   if(listEl) listEl.hidden=false;
@@ -1115,6 +1185,7 @@ function closeScriptView(){
   if(scriptEventsEl) scriptEventsEl.hidden=true;
   if(scriptLogEl) scriptLogEl.hidden=true;
   setTab('update');
+  syncTabBusy();
 }
 
 function ago(ts){
@@ -1134,9 +1205,9 @@ function tabMod(f){
           rver:f[4]||'', rcode:f[5]||'', mirror:f[6]||'', st:f[7]||''};
 }
 function selfStatusView(){
-  if(S && S.active && S.running && S.kind==='update') return {txt:'更新中…', cls:'warn', why:'正在扫描/下载并更新模块'};
-  if(view.phase==='checking' || view.phase==='scanning') return {txt:'检测中…', cls:'warn', why:'正在检测本模块更新'};
-  if(view.phase==='updating') return {txt:'更新中…', cls:'warn', why:'正在更新模块'};
+  if(S && S.active && S.running && S.kind==='update') return {txt:'更新中…', cls:'warn busy', why:'正在扫描/下载并更新模块'};
+  if(view.phase==='checking' || view.phase==='scanning') return {txt:'检测中…', cls:'warn busy', why:'正在检测本模块更新'};
+  if(view.phase==='updating') return {txt:'更新中…', cls:'warn busy', why:'正在更新模块'};
   var info=selfInfo;
   if(!info) return {txt:'未检测', cls:'idle', why:'点「检查更新」检测本模块更新'};
   var st=info.st||'';
@@ -1202,12 +1273,12 @@ function paint(){
     num=upd;
     title='个模块至少待更新';
     sub='正在检查……已完成 '+done+' / '+(total||'?')+' 个模块';
-    dot='dot warn';
+    dot='dot warn busy';
   } else if(phase==='updating'){
     num=upd;
     title='个模块待更新';
     sub='正在更新……已安装 '+inst+' / '+upd;
-    dot='dot warn';
+    dot='dot warn busy';
   } else {
     num=upd;
     title='个模块待更新';
@@ -1248,6 +1319,7 @@ function paint(){
   var ab=busy?'true':'false';
   if(listEl._busy!==ab){ listEl._busy=ab; listEl.setAttribute('aria-busy',ab); }
   renderSelf();
+  syncTabBusy();
 }
 
 var ORDER={update:0, staged:1, no_mirror:2, fetch_fail:2, no_zip:2, latest:3};
@@ -1313,7 +1385,7 @@ function renderMods(mods, streaming){
       ? '<span class="pill">'+esc(m.mirror)+'</span>' : '';
     var chg=chgMap[m.id];
     var chgHtml=(chg && m.st==='update') ? '<details class="chg"><summary>更新说明</summary><div class="chg-text">'+esc(chg)+'</div></details>' : '';
-    html+='<article class="item'+(m.st==='latest'?' quiet':'')+'">'+
+    html+='<article class="item'+(m.st==='latest'?' quiet':'')+animCls(animSeenMods,m.id)+'">'+
       '<div class="item-top"><div class="item-main"><div class="name">'+esc(m.name||m.id)+'</div>'+
       '<div class="id">'+esc(m.id)+'</div></div>'+
       '<span class="badge '+bi[1]+'">'+bi[0]+'</span></div>'+
@@ -1339,7 +1411,7 @@ function renderEvents(events, tail){
   var h='';
   for(i=0;i<events.length;i++){
     var e=events[i], nm=e[3]||nameOf[e[0]]||e[0];
-    h+='<div class="ev'+(e[1]?'':' ev-err')+'"><span class="ev-dot"></span>'+esc(e[2]+' · '+nm)+'</div>';
+    h+='<div class="ev'+(e[1]?'':' ev-err')+animCls(animSeenHomeEv,i+'|'+e[0]+'|'+e[2]+'|'+(e[3]||''))+'"><span class="ev-dot"></span>'+esc(e[2]+' · '+nm)+'</div>';
   }
   if(tail) h+='<div class="empty">'+esc(tail)+'</div>';
   setHTML(listEl,h);
@@ -1464,7 +1536,7 @@ function attachExternal(){
         if(key!==lastKey){ lastKey=key; quiet=0; } else if(quiet<3) quiet++;
         if(Date.now()-started<300000){ next(); return; }
       }
-      busy=false; stopPoll();
+      busy=false; stopPoll(); syncTabBusy();
       showDone('外部任务已结束，状态已刷新', 'info', 0);
       loadStatus();
     }, 4000);
@@ -1595,6 +1667,7 @@ function runCheck(flags){
   if(Z.scanning||Z.installing||R.busy){ toast('另一个任务正在运行，请稍候',true); return; }
   var t0=Date.now();
   busy=true;
+  animSeenMods={};
   hideDone();
   view.phase='checking'; view.done=0; view.total=0; view.upd=0; view.err=0;
   view.inst=0; view.fail=0; view.ts=0;
@@ -1674,6 +1747,7 @@ function runUpdate(flags){
   checkFresh=false;
   var t0=Date.now();
   busy=true;
+  animSeenMods={};
   hideDone();
   view.phase='checking'; view.done=0; view.inst=0; view.fail=0;
   paint();
@@ -1694,10 +1768,10 @@ function runUpdate(flags){
       if(f[0]==='SELF' && f.length>=9) selfRow=tabMod(f.slice(1));
       else if(f[0]==='MOD' && f.length>=9) scanMods.push(tabMod(f.slice(1)));
       else if(f[0]==='SCAN') scan={total:n(f[1]), upd:n(f[2]), err:n(f[3]), stg:n(f[4])};
-      else if(f[0]==='DL') events.push([f[1], f[2]==='OK', f[2]==='OK'?'下载完成':'下载失败']);
+      else if(f[0]==='DL') pushModEvent(events, f[1], f[2]==='OK', f[2]==='OK'?'下载完成':'下载失败');
       else if(f[0]==='INSTALL' && f[2]!=='START'){
         if(f[1]===SELF_ID && f[2]==='OK') selfUpdated=true;
-        events.push([f[1], f[2]==='OK', f[2]==='OK'?'安装成功':'安装失败']);
+        pushModEvent(events, f[1], f[2]==='OK', f[2]==='OK'?'安装成功':'安装失败');
       }
       else if(f[0]==='DONE') doneInfo=f;
       else if(f[0]==='BADGE') remain=n(f[1]);
@@ -1715,7 +1789,7 @@ function runUpdate(flags){
     }
 
     if(r.errno!==0 || !doneInfo){
-      finishScriptView('更新未完整结束，请查看安装脚本日志', 'err', events, logs, Date.now()-t0);
+      finishScriptView('更新未完整结束，请查看安装脚本日志', 'err', events, logs, Date.now()-t0, function(){ runUpdate({force:true}); });
       toast(logs.length ? logs[0] : '更新未执行', true);
       return;
     }
@@ -1727,18 +1801,24 @@ function runUpdate(flags){
       if(!flags.quietEmpty) toast('没有需要更新的模块');
       return;
     }
-    var installed=n(doneInfo[3]), failed=n(doneInfo[4]);
+    var installed=n(doneInfo[3]), failedInstall=n(doneInfo[4]), dlFail=n(doneInfo[2]);
     view.phase='done';
     if(scan){ view.done=scan.total; view.total=scan.total; view.err=scan.err; view.stg=scan.stg; }
     if(stgTotal!=null) view.stg=stgTotal;
-    view.inst=installed; view.fail=failed;
+    view.inst=installed; view.fail=failedInstall;
     if(remain!=null) view.upd=remain;
     view.ts=now();
     paint();
-    var msg='已更新 '+installed+' 个模块'+(failed>0 ? ('，'+failed+' 个失败') : '');
-    if((remain||0)>0) msg+='，仍有 '+remain+' 个待更新';
-    finishScriptView('更新完成 · '+msg, failed>0?'err':((remain||0)>0?'warn':'ok'), events, logs, Date.now()-t0);
-    toast(msg, failed>0);
+    /* DONE 列：ok_count(下载成功数) / fail_count(下载失败数) / installed(安装成功数) / failed_install(安装失败数) */
+    var pendingLeft=Math.max(0, (remain||0)-failedInstall-dlFail);
+    var msg='已更新 '+installed+' 个模块';
+    if(failedInstall>0) msg+='，安装失败 '+failedInstall+' 个';
+    if(dlFail>0) msg+='，下载失败 '+dlFail+' 个';
+    if(pendingLeft>0) msg+='，仍有 '+pendingLeft+' 个待更新';
+    var hasFail=(failedInstall>0 || dlFail>0);
+    var retryFn=(hasFail || pendingLeft>0) ? function(){ runUpdate({force:true}); } : null;
+    finishScriptView('更新完成 · '+msg, hasFail?'err':((remain||0)>0?'warn':'ok'), events, logs, Date.now()-t0, retryFn);
+    toast(msg, hasFail);
   }, (flags.silent ? 'silent' : 'manual') + (reuseScan ? ' reuse' : ''));
 }
 
@@ -1840,7 +1920,7 @@ var panelUpdateEl=q('panelUpdate'), panelInstallEl=q('panelInstall'), panelSetti
 var instLocalTabEl=q('instLocalTab'), instRepoTabEl=q('instRepoTab'), instLocalEl=q('instLocal'), instRepoEl=q('instRepo');
 var scanBtnEl=q('scanBtn'), cancelScanEl=q('cancelScan'), scanModeEl=q('scanMode'), scanModeDefaultEl=q('scanModeDefault'), scanModeQuickEl=q('scanModeQuick'), scanModeFullEl=q('scanModeFull'), scanProgEl=q('scanProgress');
 var moveSelEl=q('moveSel'), deleteSelEl=q('deleteSel');
-var zipSearchEl=q('zipSearch'), zipSelectAllEl=q('zipSelectAll'), zipListEl=q('zipList'), instBarEl=q('instBar'), instInfoEl=q('instInfo'), installSelEl=q('installSel'), zipDoneEl=q('zipDone');
+var zipSearchEl=q('zipSearch'), zipSelectAllEl=q('zipSelectAll'), zipListEl=q('zipList'), zipScanFootEl=q('zipScanFoot'), zipScanFootTextEl=q('zipScanFootText'), instBarEl=q('instBar'), instInfoEl=q('instInfo'), installSelEl=q('installSel'), zipDoneEl=q('zipDone');
 var repoSearchEl=q('repoSearch'), repoSearchBtnEl=q('repoSearchBtn'), repoMetaEl=q('repoMeta'), repoRefreshEl=q('repoRefresh'), repoListEl=q('repoList'), repoDoneEl=q('repoDone');
 var mirrorTestEl=q('mirrorTest'), mirrorTestInfoEl=q('mirrorTestInfo'), mirrorResultsEl=q('mirrorResults'), customMirrorEl=q('customMirror');
 var mirrorConfEl=q('mirrorConf'), mirrorSaveConfEl=q('mirrorSaveConf'), mirrorResetConfEl=q('mirrorResetConf'), mirrorMsgEl=q('mirrorMsg');
@@ -1881,7 +1961,7 @@ if(document.addEventListener) document.addEventListener('click', function(e){
 if(document.addEventListener) document.addEventListener('keydown', function(e){ if(e&&e.key==='Escape') closeModeMenu(); });
 var rebootMode='soft', rebootBusy=false;
 if(scriptBackEl&&scriptBackEl.addEventListener) scriptBackEl.addEventListener('click', function(){ closeScriptView(); loadStatus(); });
-if(rebootFabEl&&rebootFabEl.addEventListener) rebootFabEl.addEventListener('click', doReboot);
+if(rebootFabEl&&rebootFabEl.addEventListener) rebootFabEl.addEventListener('click', function(){ if(fabAct==='retry') doFabRetry(); else doReboot(); });
 if(supEntryEl&&supEntryEl.addEventListener){
   supEntryEl.addEventListener('click', function(){ openDonate(false); });
   supEntryEl.addEventListener('keydown', function(e){ if(e&&(e.key==='Enter'||e.key===' ')){ if(e.preventDefault) e.preventDefault(); openDonate(false); } });
@@ -1965,6 +2045,8 @@ function fmtStamp(t){ t=n(t); if(!t) return ''; var d=new Date(t*1000); return p
 function validMirrorMode(v){ return v==='auto' || v==='direct' || mirrorsArr.some(function(x){ return x.name===v; }); }
 function safeId(s){ return /^[A-Za-z0-9._-]{1,64}$/.test(String(s||'')) && String(s).indexOf('..')<0; }
 function b64utf8(str){ return btoa(unescape(encodeURIComponent(String(str)))); }
+/* 目标版本号严格低于当前已装版本号时视为降级（仅用于手动确认提示，自动链路另行拦截） */
+function isDowngradeCode(tcode, icode, tver, iver){ var t=n(tcode), c=n(icode); if(!(t>0 && c>0 && t<c)) return false; /* 上游 manifest 与 module.prop 版本号口径偶尔不同（如 v19 的 190000/190001），同版本字符串不算降级 */ if(tver && iver && String(tver)===String(iver)) return false; return true; }
 
 function setTab(name){
   curTab=name;
@@ -2058,7 +2140,7 @@ if(scanModeDefaultEl&&scanModeDefaultEl.addEventListener) scanModeDefaultEl.addE
 if(scanModeQuickEl&&scanModeQuickEl.addEventListener) scanModeQuickEl.addEventListener('click', function(){ setScanMode('quick'); });
 if(scanModeFullEl&&scanModeFullEl.addEventListener) scanModeFullEl.addEventListener('click', function(){ setScanMode('full'); });
 setScanMode('default');
-function setScanBtn(disabled){ if(scanBtnEl) scanBtnEl.disabled=!!disabled; }
+function setScanBtn(disabled){ if(scanBtnEl){ scanBtnEl.disabled=!!disabled; setText(scanBtnEl, disabled?'扫描中…':'开始扫描'); } }
 function renderScanProgress(){
   var z=Z.zipst||{};
   var txt='';
@@ -2072,11 +2154,19 @@ function renderScanProgress(){
     else { var inst=0; for(var i=0;i<Z.rows.length;i++) if(Z.rows[i].instV) inst++; txt='找到 '+Z.rows.length+' 个模块 zip · 已安装 '+inst+' 个'; }
   }
   if(scanProgEl) setText(scanProgEl, txt);
-  if(tabInstallEl){ if(Z.scanning) tabInstallEl.classList.add('busy'); else tabInstallEl.classList.remove('busy'); }
+  /* 与更新页流式检查一致：已有结果时在列表底部保留同款 spinner 进度行 */
+  if(zipScanFootEl){
+    var showFoot=!!(Z.scanning && Z.rows.length>0);
+    zipScanFootEl.hidden=!showFoot;
+    if(zipScanFootTextEl) setText(zipScanFootTextEl, Z.scanning ? txt : '');
+  }
+  if(zipListEl) zipListEl.setAttribute('aria-busy', Z.scanning?'true':'false');
+  syncTabBusy();
 }
 function startScan(tiers){
   if(Z.scanning||Z.installing||Z.moving||Z.deleting||R.busy||busy){ toast('另一个任务正在运行，请稍候',true); return; }
   Z.scanning=true; Z.rows=[]; Z.sel={}; Z.expanded={}; Z._seen={}; Z.zipst=null; Z.itemState={}; Z.filter='';
+  animSeenZip={}; animSeenZipGroup={};
   if(zipSearchEl) zipSearchEl.value='';
   if(zipDoneEl) zipDoneEl.hidden=true;
   setScanBtn(true);
@@ -2136,7 +2226,7 @@ function zipRowHtml(r, extra){
   var st=Z.itemState[r.idx];
   var badge=st==='OK'?'<span class="badge s-latest">已安装</span>':(st==='FAIL'?'<span class="badge s-err">安装失败</span>':'');
   var base=r.path.split('/').pop()||'';
-  return '<label class="item zip-item'+(extra?(' '+extra):'')+(sel?' sel':'')+'" data-idx="'+esc(r.idx)+'">'+
+  return '<label class="item zip-item'+(extra?(' '+extra):'')+(sel?' sel':'')+animCls(animSeenZip,r.idx)+'" data-idx="'+esc(r.idx)+'">'+
     '<div class="zip-top"><input type="checkbox" class="zsel" data-idx="'+esc(r.idx)+'"'+(sel?' checked':'')+' aria-label="选择 '+esc(r.name||r.id)+'">'+
     '<div class="grow"><div class="item-top"><div class="item-main"><div class="name">'+esc(r.name||r.id)+'</div>'+
     '<div class="id">'+esc(r.id)+'</div></div>'+badge+'</div>'+
@@ -2150,7 +2240,7 @@ function renderZipList(){
   if(!zipListEl) return;
   if(!Z.rows.length){
     if(Z.scanning) setHTML(zipListEl, loadingHTML('正在扫描模块包…'));
-    else setHTML(zipListEl, '<div class="empty"><div class="empty-title">没有找到模块 zip</div><div class="empty-desc">这个范围内没有带 module.prop 的 zip；可切换「快速扫描」或「全盘扫描」后再试。</div></div>');
+    else setHTML(zipListEl, '<div class="empty fade-up"><div class="empty-title">没有找到模块 zip</div><div class="empty-desc">这个范围内没有带 module.prop 的 zip；可切换「快速扫描」或「全盘扫描」后再试。</div></div>');
     return;
   }
   var list=zipFiltered(), html='';
@@ -2173,7 +2263,7 @@ function renderZipList(){
     var inst=latest.instV ? ('已装 '+esc(latest.instV)+' ('+esc(latest.instC||'—')+')') : '未安装';
     var sum='最新 '+esc(latest.ver||'—')+' ('+esc(latest.code||'—')+') · '+fmtSize(latest.size)+' · 共 '+g.rows.length+' 个包 · '+inst+
       (selCount?(' · 已选 '+selCount+'/'+g.rows.length):'')+(latest.inter?' · <span style="color:var(--warn)">需音量键</span>':'');
-    html+='<div class="zip-group'+(open?'':' stacked')+'" data-gid="'+esc(g.id)+'">'+
+    html+='<div class="zip-group'+(open?'':' stacked')+animCls(animSeenZipGroup,g.id)+'" data-gid="'+esc(g.id)+'">'+
       '<div class="zip-group-head">'+
         '<input type="checkbox" class="zsel zgsel'+(partial?' partial':'')+'" data-gid="'+esc(g.id)+'"'+(allSel?' checked':'')+' aria-label="选择分组 '+esc(latest.name||g.id)+' 全部 '+g.rows.length+' 个包">'+
         '<button type="button" class="zip-group-toggle" data-grp-toggle="'+esc(g.id)+'" aria-expanded="'+(open?'true':'false')+'">'+
@@ -2198,7 +2288,7 @@ function findZipRow(idx){
 function openReadme(idx){
   var r=findZipRow(idx); if(!r) return;
   if(rmTitleEl) setText(rmTitleEl, 'README · '+(r.name||r.id||'模块'));
-  if(rmBodyEl) setText(rmBodyEl, '正在读取 README…');
+  if(rmBodyEl) setHTML(rmBodyEl, '<div class="loading-line"><span class="spin" aria-hidden="true"></span>正在读取 README…</div>');
   if(readmeModalEl) readmeModalEl.hidden=false;
   exec("'"+MU+"' zips-readme "+idx, function(res){
     if(res.errno!==0){
@@ -2315,18 +2405,22 @@ if(cancelScanEl&&cancelScanEl.addEventListener) cancelScanEl.addEventListener('c
 if(installSelEl&&installSelEl.addEventListener) installSelEl.addEventListener('click', function(){
   if(Z.installing||Z.scanning||Z.moving||Z.deleting) return;
   var sel=selectedRows(); if(!sel.length) return;
-  var cnt=idCounts(), seen={}, interNames=[], html='<div class="mm">将逐个交给 KernelSU 安装（安装中可查看实时日志）：</div>';
+  var cnt=idCounts(), seen={}, interNames=[], downNames=[], html='<div class="mm">将逐个交给 KernelSU 安装（安装中可查看实时日志）：</div>';
   for(var i=0;i<sel.length;i++){
     var r=sel[i], dup=seen[r.id]&&cnt[r.id]>1; seen[r.id]=true;
     if(r.inter) interNames.push(r.name||r.id);
+    var isDown=isDowngradeCode(r.code, r.instC, r.ver, r.instV);
+    if(isDown) downNames.push(r.name||r.id);
     html+='<div class="mm"><b>'+esc(r.name||r.id)+'</b> <span class="id">'+esc(r.id)+'</span><br>'+
-      '包内 '+esc(r.ver||'—')+' ('+esc(r.code||'—')+') → '+(r.instV?('覆盖已装 '+esc(r.instV)):'新增')+
+      '包内 '+esc(r.ver||'—')+' ('+esc(r.code||'—')+') → '+(r.instV?('覆盖已装 '+esc(r.instV)+' ('+esc(r.instC||'—')+')'):'新增')+
+      (isDown?' <span class="badge s-err">降级</span>':'')+
       (dup?' <span class="badge s-err">重复选择同 id</span>':'')+
       (r.inter?' <span class="badge" style="color:var(--warn)">需音量键</span>':'')+'</div>';
   }
+  if(downNames.length) html+='<div class="mm" style="color:var(--err)"><b>降级安装：</b>'+esc(downNames.join('、'))+' 的包内版本低于当前已装版本，确认后将回退到旧版本。</div>';
   if(interNames.length) html+='<div class="mm" style="color:var(--warn)"><b>检测到音量键交互安装脚本：</b>'+esc(interNames.join('、'))+
     '<br>静默安装会等待平板音量键（默认 180 秒无操作自动终止），安装期间下方会显示实时日志；也可先在设置开启「无交互安装」让脚本走默认分支。</div>';
-  openConfirm('确认安装所选模块', html, '开始安装', function(){
+  openConfirm(downNames.length?'确认降级安装':'确认安装所选模块', html, downNames.length?'仍要降级安装':'开始安装', function(){
     startInstallZips(sel);
   });
 });
@@ -2353,10 +2447,11 @@ function startZipAction(kind, sel, mode){
   var csv=sel.map(function(r){ return r.idx; }).join(',');
   if(mode==='move') Z.moving=true; else Z.deleting=true;
   if(zipDoneEl) zipDoneEl.hidden=true;
-  updateInstBar(); renderZipList();
+  updateInstBar(); renderZipList(); syncTabBusy();
   spawnTask(kind, csv, {
     onDone:function(rc,out){
       if(mode==='move') Z.moving=false; else Z.deleting=false;
+      syncTabBusy();
       var lines=String(out||'').split('\n'), ok=0, fail=0, firstErr='', deleted={};
       for(var i=0;i<lines.length;i++){
         var f=lines[i].replace(/\r$/,'').split('\t');
@@ -2400,22 +2495,25 @@ function startInstallZips(sel){
     },
     onDone:function(rc,out){
       Z.installing=false;
-      var lines=String(out||'').split('\n'), ok=0, fail=0, logs=[], events=[];
+      var lines=String(out||'').split('\n'), ok=0, fail=0, logs=[], events=[], failSet={};
       for(var i=0;i<lines.length;i++){
         var f=lines[i].replace(/\r$/,'').split('\t');
         if(f[0]==='ZIPINSTALL'&&f.length>=4){
-          Z.itemState[f[1]]=f[3];
-          var evOk=(f[3]==='OK');
-          events.push([f[2]||('#'+f[1]), evOk, evOk?'安装成功':'安装失败', rowNames[f[1]]||f[2]||('#'+f[1])]);
-          if(evOk){ ok++; for(var k=0;k<Z.rows.length;k++) if(Z.rows[k].idx===f[1]){ Z.rows[k].instV=Z.rows[k].ver; Z.rows[k].instC=Z.rows[k].code; } }
-          else fail++;
+          var ist=f[3]||'FAIL', iok=(ist==='OK');
+          Z.itemState[f[1]]=ist;
+          events.push([f[2]||('#'+f[1]), iok, iok?'安装成功':(ist==='DLFAIL'?'下载失败':'安装失败'), rowNames[f[1]]||f[2]||('#'+f[1])]);
+          if(iok){ ok++; for(var k=0;k<Z.rows.length;k++) if(Z.rows[k].idx===f[1]){ Z.rows[k].instV=Z.rows[k].ver; Z.rows[k].instC=Z.rows[k].code; } }
+          else { fail++; failSet[String(f[1])]=true; }
         } else if(f[0]==='LOG'||f[0]==='ERROR'){ logs.push(f.slice(1).join('\t')); }
         else if(f[0]==='ZIPDONE'&&f.length>=3){ if(ok===0&&fail===0){ ok=n(f[1]); fail=n(f[2]); } }
       }
       if(rc!==0) logs.push('任务返回 '+rc);
       toast('本地安装结束：成功 '+ok+'，失败 '+fail, fail>0);
       updateInstBar(); renderZipList();
-      finishScriptView(fail>0?('本地安装结束 · 失败 '+fail+' 个'+(ok?('，成功 '+ok+' 个'):'')):('已安装 '+ok+' 个模块'), fail>0?'warn':'ok', events, logs, Date.now()-t0);
+      var retryRows=Z.rows.filter(function(r){ return failSet[String(r.idx)]; });
+      if(!retryRows.length && fail>0) retryRows=sel;
+      finishScriptView(fail>0?('本地安装结束 · 失败 '+fail+' 个'+(ok?('，成功 '+ok+' 个'):'')):('已安装 '+ok+' 个模块'), fail>0?'warn':'ok', events, logs, Date.now()-t0,
+        fail>0?function(){ startInstallZips(retryRows); }:null);
     }
   });
 }
@@ -2429,7 +2527,7 @@ function parseRepoTSV(text){
   for(var i=0;i<lines.length;i++){
     var line=lines[i].replace(/\r$/,''); if(!line) continue;
     var f=line.split('\t');
-    if(f.length>=10) arr.push({id:f[0], name:f[1], ver:f[2], authors:f[3], stars:f[4], upd:f[5], meta:f[6]==='1', summary:f[7], instV:f[8], instC:f[9], stagedV:f[10]||'', stagedC:f[11]||'', src:f[12]||''});
+    if(f.length>=10) arr.push({id:f[0], name:f[1], ver:f[2], authors:f[3], stars:f[4], upd:f[5], meta:f[6]==='1', summary:f[7], instV:f[8], instC:f[9], stagedV:f[10]||'', stagedC:f[11]||'', src:f[12]||'', tcode:f[13]||'', otherInst:f[14]||'', otherStaged:f[15]||''});
   }
   return arr;
 }
@@ -2439,8 +2537,13 @@ function repoSourceCounts(list){
   return {loc:loc, off:off};
 }
 function updateRepoMeta(){
+  if(repoRefreshEl){ repoRefreshEl.disabled=!!R.loading; setText(repoRefreshEl, R.loading ? (R.loaded?'刷新中…':'加载中…') : '刷新索引'); }
+  if(repoSearchBtnEl) repoSearchBtnEl.disabled=!!R.loading;
   if(!repoMetaEl) return;
-  if(R.loading) { setText(repoMetaEl, '正在读取仓库索引…'); return; }
+  if(R.loading){
+    setHTML(repoMetaEl, '<span class="spin" aria-hidden="true"></span> '+(R.loaded?'正在刷新索引（本地索引即时生效）…':'正在读取仓库索引…'));
+    return;
+  }
   if(R.loaded){
     var c=repoSourceCounts(R.list);
     setText(repoMetaEl, '索引 '+R.list.length+' 个模块'+(c.loc?('（官方 '+c.off+' · 本地 '+c.loc+'）'):'')+' · 已缓存');
@@ -2448,18 +2551,49 @@ function updateRepoMeta(){
   }
   setText(repoMetaEl, '模块仓库索引 · 尚未加载');
 }
+var repoWarmAsked=false, repoWarmTimer=null;
+function applyRepoListOut(stdout){
+  R.list=parseRepoTSV(stdout||''); R.loaded=true; R.lastFetch=now(); updateRepoMeta(); renderRepoList();
+}
+/* 后台预热本地索引动态源（json=/gh=）的缓存；有调度时短暂等待后静默刷新列表，不显示加载态 */
+function warmLocalIndex(){
+  if(repoWarmAsked) return;
+  repoWarmAsked=true;
+  exec("'"+MU+"' repo warm 1800", function(r){
+    if(r.errno!==0) return;
+    if(String(r.stdout||'').indexOf('WARM scheduled')<0) return;
+    if(repoWarmTimer) clearTimeout(repoWarmTimer);
+    repoWarmTimer=setTimeout(function(){
+      repoWarmTimer=null;
+      if(curTab!=='install' || !instRepoEl || instRepoEl.hidden) return;
+      silentRepoReload();
+    }, 5600);
+  }, 6000);
+}
+function silentRepoReload(){
+  if(R.loading||R.busy) return;
+  exec("'"+MU+"' repo list", function(r){
+    if(r.errno!==0 || R.loading || R.busy) return;
+    applyRepoListOut(r.stdout||'');
+  }, 20000);
+}
 function loadRepo(refresh){
   if(R.loading||R.busy) return;
-  R.loading=true; updateRepoMeta();
+  R.loading=true;
+  if(repoListEl) repoListEl.setAttribute('aria-busy','true');
+  if(!R.loaded) renderRepoList();
+  updateRepoMeta(); syncTabBusy();
   function fetchList(){
     exec("'"+MU+"' repo list", function(r){
       R.loading=false;
-      if(r.errno!==0){ toast('仓库索引读取失败',true); if(repoMetaEl) setText(repoMetaEl, '索引读取失败：'+(r.stderr||('返回 '+r.errno)).slice(0,80)); R.loaded=false; renderRepoList(); return; }
-      R.list=parseRepoTSV(r.stdout||''); R.loaded=true; R.lastFetch=now(); updateRepoMeta(); renderRepoList();
+      syncTabBusy();
+      if(repoListEl) repoListEl.setAttribute('aria-busy','false');
+      if(r.errno!==0){ toast('仓库索引读取失败',true); if(repoMetaEl) setText(repoMetaEl, '索引读取失败：'+(r.stderr||('返回 '+r.errno)).slice(0,80)); R.loaded=false; updateRepoMeta(); renderRepoList(); return; }
+      applyRepoListOut(r.stdout||'');
+      if(!refresh) warmLocalIndex();
     }, 20000);
   }
   if(refresh){
-    if(repoMetaEl) setText(repoMetaEl, '正在刷新官方索引（本地索引即时生效）…');
     exec("'"+MU+"' repo refresh", function(r){
       if(r.errno!==0) toast('索引刷新失败，使用缓存', true);
       fetchList();
@@ -2476,31 +2610,40 @@ function repoFiltered(){
 function repoStateText(m){
   var s='';
   if(m.instV) s='已装 '+esc(m.instV)+' ('+esc(m.instC||'—')+')';
+  /* 同 id 多变体（如 zygisksu：Zygisk Next / NeoZygisk）按名称区分归属；另一变体已装/待重启时提示互斥 */
+  if(!m.instV && m.otherInst) s='未安装 · 同 id 已装 '+esc(m.otherInst);
   if(m.stagedV) s+=(s?' · ':'')+'待重启 '+esc(m.stagedV)+' ('+esc(m.stagedC||'—')+')';
+  if(m.otherStaged) s+=(s?' · ':'')+'同 id 待重启 '+esc(m.otherStaged);
   return s || '未安装';
 }
 function renderRepoList(){
   if(!repoListEl) return;
-  if(R.loading){ setHTML(repoListEl, loadingHTML('正在读取模块仓库索引…')); return; }
+  if(R.loading){
+    if(!R.loaded) setHTML(repoListEl, loadingHTML('正在读取模块仓库索引…'));
+    return;
+  }
   if(!R.loaded){ setHTML(repoListEl, emptyHTML('索引尚未就绪','点「刷新索引」拉取官方仓库列表（本地索引需放入模块目录 repo-indexes/）。','')); return; }
   var list=repoFiltered(), html='';
   if(!list.length){ setHTML(repoListEl, emptyHTML('没有匹配的模块','换个名称、id 或作者再试。','')); return; }
   for(var i=0;i<list.length;i++){
     var m=list[i], stateTxt=repoStateText(m);
-    var same=m.instV&&String(m.instV)===String(m.ver);
-    var isLocal=(m.src==='local'), isOwn=(m.id===SELF_ID);
+    var isLocal=(m.src==='local'), isOwn=(m.id===SELF_ID && isLocal);
+    var srcAttr=isLocal?'local':'official';
+    /* 本地索引条目来源由用户自维护：只要该 id 已安装就显示重装（版本号与索引不一致也算已安装）；
+     * 官方索引保持原语义：同版本显示重装，版本不同显示安装 */
+    var same=(m.instV&&String(m.instV)===String(m.ver)) || (isLocal && !!(m.instV||m.instC||m.stagedV));
     var tags=isLocal?('<span class="tag">'+(isOwn?'本模块':'本地索引')+'</span> '):(m.meta?'<span class="tag">元模块</span> ':'');
     if(m.stagedV) tags+='<span class="tag staged">待重启</span> ';
     if(!isLocal) tags+='<span class="tag">官方收录</span>';
     var actLabel=m.stagedV?'重新安装':(same?'重装':'安装');
     var tail=isLocal?'本地索引 · repo-indexes':('★'+esc(m.stars||'0')+' · 更新于 '+esc(String(m.upd||'').slice(0,10)));
-    html+='<article class="item">'+
+    html+='<article class="item'+animCls(animSeenRepo,m.id+'|'+srcAttr+'|'+(m.name||'')+'|'+m.ver+'|'+stateTxt)+'">'+
       '<div class="item-top"><div class="item-main"><div class="name">'+esc(m.name||m.id)+'</div>'+
       '<div class="id">'+esc(m.id)+'</div></div></div>'+
       '<div class="zip-sub">作者 '+esc(m.authors||'—')+' · 版本 '+esc(m.ver||'—')+' · '+stateTxt+'</div>'+
       '<div class="zip-sub">'+esc(m.summary||'')+'</div>'+
       '<div class="repo-actions">'+tags+'<span class="grow">'+tail+'</span>'+
-      '<button type="button" class="btn small primary" data-repo="'+esc(m.id)+'">'+esc(actLabel)+'</button></div></article>';
+      '<button type="button" class="btn small primary" data-repo="'+esc(m.id)+'" data-repo-name="'+esc(m.name||'')+'" data-repo-src="'+srcAttr+'">'+esc(actLabel)+'</button></div></article>';
   }
   setHTML(repoListEl, html);
 }
@@ -2508,43 +2651,69 @@ if(repoListEl&&repoListEl.addEventListener) repoListEl.addEventListener('click',
   var t=e.target; while(t && t!==repoListEl && !(t.getAttribute && t.getAttribute('data-repo'))) t=t.parentNode;
   if(!t || t===repoListEl) return;
   var id=t.getAttribute('data-repo');
+  var srcAttr=t.getAttribute('data-repo-src')||'';
+  var nm=t.getAttribute('data-repo-name')||'';
   if(!safeId(id)) return;
   if(busy||Z.scanning||Z.installing||Z.moving||Z.deleting||R.busy){ toast('另一个任务正在运行，请稍候',true); return; }
-  var m=null; for(var i=0;i<R.list.length;i++) if(R.list[i].id===id){ m=R.list[i]; break; }
-  var isLocal=!!(m && m.src==='local'), isOwn=!!(m && m.id===SELF_ID);
+  var m=null, i;
+  /* 同 id 多变体（如 zygisksu）：按钮属性带来源与名称，精确回找对应条目，避免装错变体 */
+  if(srcAttr==='local' || srcAttr==='official'){
+    for(i=0;i<R.list.length;i++){
+      var x=R.list[i];
+      if(x.id===id && ((x.src==='local')===(srcAttr==='local')) && String(x.name||'')===nm){ m=x; break; }
+    }
+  }
+  if(!m) for(i=0;i<R.list.length;i++) if(R.list[i].id===id){ m=R.list[i]; break; }
+  if(!m && srcAttr==='official') m={id:id, name:nm||id, src:'', ver:'', tcode:'', instV:'', instC:'', stagedV:''};
+  var isLocal=!!(m && m.src==='local'), isOwn=!!(m && m.id===SELF_ID && isLocal);
+  var down=!!(m && isDowngradeCode(m.tcode, m.instC, m.ver, m.instV));
   var html='<div class="mm"><b>'+esc(m?m.name:id)+'</b> <span class="id">'+esc(id)+'</span><br>'+
-    (isLocal?'仓库版本 ':'官方版本 ')+esc(m?m.ver:'—')+'<br>当前状态 '+(m?repoStateText(m):'未知')+'</div>'+
+    (isLocal?'仓库版本 ':'官方版本 ')+esc(m?m.ver:'—')+(m&&m.tcode?(' ('+esc(m.tcode)+')'):'')+'<br>当前状态 '+(m?repoStateText(m):'未知')+'</div>'+
+    (m&&m.otherInst?'<div class="mm" style="color:var(--warn)"><b>同 id 另一模块已装：</b>'+esc(m.otherInst)+'（共用 id '+esc(id)+'，不能同时启用；确认后用 '+esc(m.name||id)+' 替换它）。</div>':'')+
+    (m&&m.otherStaged?'<div class="mm" style="color:var(--warn)"><b>同 id 另一模块待重启：</b>'+esc(m.otherStaged)+'；继续安装 '+esc(m.name||id)+' 将替换该暂存模块。</div>':'')+
+    (down?'<div class="mm" style="color:var(--err)"><b>降级安装：</b>仓库版本号 '+esc(m.tcode)+' 低于已装 '+esc(m.instC)+'，确认后将把该模块回退到旧版本。</div>':'')+
     '<div class="mm">来源：'+(isLocal?'本地索引（repo-indexes'+(isOwn?' · 本模块':'')+'）→ zipUrl / updateJson → 镜像竞速下载并由 KernelSU 安装。':'modules.kernelsu.org 官方索引 → GitHub Release；确认后解析下载地址、走镜像竞速下载并由 KernelSU 安装。')+'</div>'+
     (m&&m.stagedV?'<div class="mm" style="color:var(--warn)">当前已有待重启版本，确认后会重新下载并替换该模块。</div>':'')+
     '<div class="mm">安装会覆盖当前已安装版本。</div>';
-  openConfirm('确认安装官方仓库模块', html, (m&&(m.instV||m.stagedV))?'确认重装':'确认安装', function(){ startRepoInstall(id); });
+  var okTxt=down?'仍要降级安装':((m&&(m.instV||m.stagedV))?'确认重装':(m&&m.otherInst?'确认替换安装':'确认安装'));
+  openConfirm(down?'确认降级安装仓库模块':'确认安装仓库模块', html, okTxt, function(){ startRepoInstall(m||{id:id, name:nm||id, src:''}); });
 });
-function startRepoInstall(id){
+function startRepoInstall(m){
+  var id=(m&&m.id)||'';
   if(!safeId(id)) return;
+  var disp=(m&&m.name)||id;
+  var isLocal=!!(m&&m.src==='local');
+  /* 传变体选择：<id>~l~<base64(name)> 本地精确条目；<id>~o~<base64(name)> 官方来源。
+   * 同 id 不同名（zygisksu：Zygisk Next / NeoZygisk）必须带名称，后端才不会选错。 */
+  var param=id+(isLocal?'~l~':'~o~')+b64utf8(disp);
   var t0=Date.now();
-  var rm=null; for(var rmi=0;rmi<R.list.length;rmi++) if(R.list[rmi].id===id){ rm=R.list[rmi]; break; }
-  var disp=rm?(rm.name||id):id;
-  R.busy=true; if(repoDoneEl) repoDoneEl.hidden=true;
-  if(repoMetaEl) setText(repoMetaEl, '正在下载并安装 '+id+'…');
+  R.busy=true; syncTabBusy(); if(repoDoneEl) repoDoneEl.hidden=true;
+  if(repoMetaEl) setHTML(repoMetaEl, '<span class="spin" aria-hidden="true"></span> 正在下载并安装 '+esc(disp)+'…');
   openScriptView('模块仓库安装 · 安装脚本', '正在下载并安装 '+disp+'…');
   S.kind='repo';
-  spawnTask('repo-install', id, {
+  spawnTask('repo-install', param, {
     onStates:function(p){ if(p&&p.job==='running'&&p.out) updateScriptFromOut(p.out); },
     onDone:function(rc,out){
-      R.busy=false;
-      var lines=String(out||'').split('\n'), ok=false, logs=[], events=[], saw=false;
+      R.busy=false; syncTabBusy();
+      var lines=String(out||'').split('\n'), ok=false, logs=[], events=[], saw=false, st='', reason='';
       for(var i=0;i<lines.length;i++){
         var f=lines[i].replace(/\r$/,'').split('\t');
-        if(f[0]==='ZIPINSTALL'&&f.length>=4){ saw=true; ok=(f[3]==='OK'); events.push([f[2]||id, ok, ok?'安装成功':'安装失败', disp]); }
+        if(f[0]==='ZIPINSTALL'&&f.length>=4){
+          saw=true; st=f[3]||'FAIL'; ok=(st==='OK');
+          reason=f.length>=5?f.slice(4).join('\t'):'';
+          events.push([f[2]||id, ok, ok?'安装成功':(st==='DLFAIL'?'下载失败':'安装失败'), disp]);
+        }
         else if(f[0]==='LOG'||f[0]==='ERROR'){ logs.push(f.slice(1).join('\t')); }
       }
       if(rc!==0) logs.push('任务返回 '+rc);
-      var failMsg=logs.length?logs[logs.length-1]:(rc!==0?('任务返回 '+rc):'未收到安装结果');
+      var dlFailed=(st==='DLFAIL');
+      var failMsg=reason || (logs.length?logs[logs.length-1]:(rc!==0?('任务返回 '+rc):''));
       if(!saw && !events.length) events.push([id, false, '安装失败', disp]);
-      if(ok) toast('安装成功：'+id);
-      else toast('安装未成功，查看安装脚本日志', true);
+      if(ok) toast('安装成功：'+disp);
+      else toast((dlFailed?'下载失败：':'安装失败：')+disp+(failMsg?('（'+failMsg+'）'):''), true);
       updateRepoMeta();
-      finishScriptView(ok?('已安装 '+disp):('安装失败 · '+failMsg), ok?'ok':'err', events, logs, Date.now()-t0);
+      var sum=ok?('已安装 '+disp):((dlFailed?'下载失败':'安装失败')+' · '+disp+(failMsg?('：'+failMsg):''));
+      finishScriptView(sum, ok?'ok':'err', events, logs, Date.now()-t0, ok?null:function(){ startRepoInstall(m||{id:id, name:disp, src:isLocal?'local':''}); });
     }
   });
 }
@@ -2604,13 +2773,15 @@ if(mirrorTestEl&&mirrorTestEl.addEventListener) mirrorTestEl.addEventListener('c
   if(mirrorTestEl.disabled) return;
   mirrorTestEl.disabled=true;
   setText(mirrorTestEl,'测试中…');
+  MIR.testing=true; animSeenMirror={}; syncTabBusy();
   if(mirrorTestInfoEl) setText(mirrorTestInfoEl,'正在测试镜像（后台进行，不阻塞页面）…');
-  if(mirrorResultsEl) setHTML(mirrorResultsEl, '');
+  if(mirrorResultsEl) setHTML(mirrorResultsEl, '<div class="loading-line"><span class="spin" aria-hidden="true"></span>正在测速镜像…</div>');
   spawnTask('mirrors-test','',{
     onDone:function(rc,out){
+      MIR.testing=false; syncTabBusy();
       mirrorTestEl.disabled=false;
       setText(mirrorTestEl,'测试镜像');
-      if(rc!==0){ toast('镜像测速失败',true); if(mirrorTestInfoEl) setText(mirrorTestInfoEl,'测试失败'); return; }
+      if(rc!==0){ toast('镜像测速失败',true); if(mirrorTestInfoEl) setText(mirrorTestInfoEl,'测试失败'); if(mirrorResultsEl) setHTML(mirrorResultsEl, ''); return; }
       var lines=String(out||'').split('\n'), html='', res={};
       for(var i=0;i<lines.length;i++){
         var line=lines[i].replace(/\r$/,''); if(!line) continue;
@@ -2619,7 +2790,7 @@ if(mirrorTestEl&&mirrorTestEl.addEventListener) mirrorTestEl.addEventListener('c
         res[f[0]]={ok:ok, ms:ms, code:code};
         var cls=!ok?'err':(ms<=300?'ok':(ms<=1200?'warn':''));
         var detail=ok?('HTTP '+esc(code)):(code==='badbody'?'内容校验失败':('HTTP '+esc(code)));
-        html+='<div class="mirror-row"><span class="nm">'+esc(f[0])+'</span><span class="rs '+cls+'">'+(ok?(ms+' ms'):'失败')+'</span><span>'+detail+'</span></div>';
+        html+='<div class="mirror-row'+animCls(animSeenMirror,f[0])+'"><span class="nm">'+esc(f[0])+'</span><span class="rs '+cls+'">'+(ok?(ms+' ms'):'失败')+'</span><span>'+detail+'</span></div>';
       }
       if(mirrorResultsEl) setHTML(mirrorResultsEl, html || '<div class="hint">没有可测试的镜像条目</div>');
       MIR.results=res; MIR.lastAt=now(); renderMirrorResults();

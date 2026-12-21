@@ -1,6 +1,6 @@
 {
-  "version": "beta1004",
-  "versionCode": 1004,
-  "zipUrl": "https://github.com/Analytical-CN/Module-Updater-Rust/releases/download/beta1004/Module-Updater-beta1004.zip",
+  "version": "beta1005",
+  "versionCode": 1005,
+  "zipUrl": "https://github.com/Analytical-CN/Module-Updater-Rust/releases/download/beta1005/Module-Updater-beta1005.zip",
   "changelog": "https://raw.githubusercontent.com/Analytical-CN/Module-Updater-Rust/main/CHANGELOG.md"
 }

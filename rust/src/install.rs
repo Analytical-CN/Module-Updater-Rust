@@ -19,6 +19,15 @@ pub struct InstRes {
     pub ok: bool,
 }
 
+/// 当前已安装模块的 versionCode（数字）；未安装/为空返回 None。
+pub fn installed_version_code(paths: &Paths, id: &str) -> Option<i64> {
+    let prop = crate::manifest::parse_prop(&paths.modules_dir.join(id).join("module.prop"));
+    if prop.version_code.trim().is_empty() {
+        return None;
+    }
+    crate::util::parse_digits(&prop.version_code)
+}
+
 /// 无新输出的空闲超时（秒）：交互脚本停在按键提示或彻底卡死时兜底。
 const DEFAULT_IDLE_SECS: u64 = 300;
 /// 单次安装总时长上限（秒）：持续有输出的耗时安装（如 ancli 容器软件包）不被中途杀掉。
@@ -45,6 +54,41 @@ fn max_timeout_secs() -> u64 {
 
 fn no_interactive_enabled(paths: &Paths) -> bool {
     crate::options::flag_value(&paths.no_interactive_file, &paths.ksud, "no_interactive") == 1
+}
+
+fn safe_key(s: &str) -> String {
+    s.chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect()
+}
+
+/// 构造网络垫片目录：把当前 mu 可执行文件软链为 `curl` / `wget` 放在目录里，
+/// 安装子进程 PATH 前置该目录即可拦截脚本中的 PATH 调用（绝对路径/直接调用不受影响）。
+fn build_net_shim(tmp: &Path, key: &str) -> Option<std::path::PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let dir = tmp.join(format!("net.{}", safe_key(key)));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).ok()?;
+    let mut any = false;
+    for tool in ["curl", "wget"] {
+        let dst = dir.join(tool);
+        let _ = fs::remove_file(&dst);
+        if symlink(&exe, &dst).is_ok() {
+            any = true;
+        }
+    }
+    if any {
+        Some(dir)
+    } else {
+        let _ = fs::remove_dir_all(&dir);
+        None
+    }
 }
 
 /// 构造隐藏 getevent 的 PATH：把包含 getevent 的目录复制成符号链接垫片目录（不含 getevent），
@@ -167,6 +211,17 @@ pub fn install_archive(
             ));
         }
     }
+    let net_enabled = std::env::var("MU_NET_SHIM")
+        .map(|v| v != "0")
+        .unwrap_or(true);
+    if net_enabled {
+        for u in crate::zip::script_urls(zpath) {
+            on_line(&format!(
+                "安装脚本引用的联网地址：{}（PATH 中的 curl/wget 自动注入 IPv4/超时，GitHub 地址走镜像选优与回退）",
+                u
+            ));
+        }
+    }
     let outfile = tmp.join(format!("out.{}", key));
     let file = match File::create(&outfile) {
         Ok(f) => f,
@@ -181,10 +236,34 @@ pub fn install_archive(
     } else {
         cmd.stderr(Stdio::null());
     }
+    let orig_path = std::env::var("PATH").unwrap_or_default();
+    let mut base_path = orig_path.clone();
+    let mut base_changed = false;
     if use_noinput {
         if let Some(path_env) = build_noinput_path(tmp) {
-            cmd.env("PATH", path_env);
+            base_path = path_env;
+            base_changed = true;
         }
+    }
+    let net_dir = if net_enabled {
+        build_net_shim(tmp, key)
+    } else {
+        None
+    };
+    if let Some(nd) = &net_dir {
+        let nds = nd.to_string_lossy().into_owned();
+        let newp = if base_path.is_empty() {
+            nds.clone()
+        } else {
+            format!("{}:{}", nds, base_path)
+        };
+        cmd.env("PATH", newp);
+        // 垫片据此回溯原始 PATH 找到真实 curl/wget，避免递归指向垫片自身
+        cmd.env("MU_NET_REAL_PATH", &orig_path);
+        cmd.env("MU_SHIM_DIR", &nds);
+        cmd.env("MU_ROOT", &paths.root);
+    } else if base_changed {
+        cmd.env("PATH", base_path);
     }
     cmd.process_group(0);
     let mut child = match cmd.spawn() {

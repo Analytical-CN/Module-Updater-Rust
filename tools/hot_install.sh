@@ -26,7 +26,7 @@ else
     echo "[hot_install] 跳过构建（--no-build）" >&2
 fi
 
-ZIP=$(sh "$TOOLS_DIR/package.sh" | tail -n 1)
+ZIP=$(MU_DEV_BUILD=1 sh "$TOOLS_DIR/package.sh" | tail -n 1)
 echo "[hot_install] 产物: $ZIP ($(wc -c < "$ZIP" | tr -d ' ') bytes)" >&2
 sh "$TOOLS_DIR/device_push.sh" "$ZIP" >/dev/null
 sh "$TOOLS_DIR/device_install.sh" "$ZIP"

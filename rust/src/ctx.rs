@@ -62,9 +62,15 @@ pub struct Paths {
     pub lsp_hook_file: PathBuf,
     pub no_interactive_file: PathBuf,
     pub support_file: PathBuf,
+    pub dev_build_file: PathBuf,
 }
 
 impl Paths {
+    /// 热安装开发构建标记（仅热安装打包写入，正式 Release 包不含）。
+    pub fn is_dev_build(&self) -> bool {
+        self.dev_build_file.is_file()
+    }
+
     pub fn detect() -> Paths {
         let root = detect_root();
         let tmp_base = env_or("MU_TMP_BASE", "/data/local/tmp/mu");
@@ -129,6 +135,7 @@ impl Paths {
             lsp_hook_file: root.join("lsp_hook"),
             no_interactive_file: root.join("no_interactive"),
             support_file: root.join("support.conf"),
+            dev_build_file: root.join("dev_build"),
             root,
         }
     }

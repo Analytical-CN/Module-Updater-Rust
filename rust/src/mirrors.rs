@@ -5,6 +5,8 @@ use std::path::Path;
 use crate::options::config_get;
 use crate::util::{first_line, read_text, split_lines, strip_one_cr};
 
+pub const DIRECT_ENTRY: &str = "direct|{URL}|3";
+
 pub const DEFAULT_MIRRORS: &str = "direct|{URL}|3 gh-proxy|https://gh-proxy.com/{URL}|3 fastgit|https://fastgit.cc/{URL}|3 xsadwsd|https://xsadwsd.kdns.fr/{URL}|3 imciel|https://ghproxy.imciel.com/{URL}|3 gh-proxy-org|https://gh-proxy.org/{URL}|3";
 
 pub const DEFAULT_CONF: &str = "# Module Updater 镜像表  ——  格式：名称|URL模板|超时秒
@@ -217,73 +219,40 @@ pub fn reset_conf(conf_file: &Path) -> Result<(), String> {
 }
 
 /// 并发测速：每镜像请求固定提交的探针并校验响应内容（排除 200 错误页），输出 TSV 行。
+/// 经唯一探测引擎执行，条目按 mirrors.conf 顺序输出。
 pub fn test_entries(curl: &Path, entries: &[String]) -> Vec<String> {
-    let mut handles = Vec::new();
-    for ent in entries {
-        let (name, tpl, timeout) = parse_entry(ent);
+    let validate = |h: &crate::probe::Hit| {
+        h.body.len() >= 16 && h.body.len() <= 4096 && h.body.starts_with(PROBE_PREFIX)
+    };
+    let hits = crate::probe::probe(
+        curl,
+        &crate::probe::Spec {
+            url: PROBE_URL,
+            method: crate::probe::Method::Get,
+            entries,
+            timeout_min: 1,
+            timeout_max: 10,
+            stop: crate::probe::Stop::WaitAll { extra_ms: 500 },
+            capture_body: true,
+            direct_fallback: false,
+            scratch: None,
+            validate: &validate,
+        },
+    );
+    let mut lines = Vec::new();
+    for (idx, ent) in entries.iter().enumerate() {
+        let (name, _, _) = parse_entry(ent);
         if name.is_empty() {
             continue;
         }
-        let u = expand(&tpl, PROBE_URL);
-        let curl = curl.to_path_buf();
-        handles.push((
-            name,
-            crate::util::spawn_small(move || {
-                let t0 = std::time::Instant::now();
-                let out = std::process::Command::new(&curl)
-                    .arg("-4")
-                    .arg("-sS")
-                    .arg("-L")
-                    .arg("-m")
-                    .arg(timeout.clamp(1, 10).to_string())
-                    .arg("-w")
-                    .arg("\n__MU_META__%{http_code} %{time_total}")
-                    .arg(&u)
-                    .stdin(std::process::Stdio::null())
-                    .stderr(std::process::Stdio::null())
-                    .output();
-                let dt = t0.elapsed().as_millis() as i64;
-                match out {
-                    Ok(o) if o.status.success() => {
-                        let raw = o.stdout;
-                        let marker = b"__MU_META__";
-                        let pos = raw.windows(marker.len()).rposition(|w| w == marker);
-                        let (body, meta) = match pos {
-                            Some(i) => (
-                                &raw[..i],
-                                String::from_utf8_lossy(&raw[i + marker.len()..]).into_owned(),
-                            ),
-                            None => (&raw[..0], String::new()),
-                        };
-                        let mut it = meta.split_whitespace();
-                        let code = it.next().unwrap_or("000").to_string();
-                        let tm = it.next().unwrap_or("");
-                        let ms = crate::util::to_ms(tm).min(dt.max(1));
-                        let http_ok = code.starts_with('2') || code.starts_with('3');
-                        if pos.is_none() {
-                            return (false, 0, "badbody".to_string());
-                        }
-                        let content_ok = body.len() >= 16
-                            && body.len() <= 4096
-                            && body.starts_with(PROBE_PREFIX);
-                        if http_ok && !content_ok {
-                            return (false, ms, "badbody".to_string());
-                        }
-                        let ok = http_ok && content_ok;
-                        (ok, ms, code)
-                    }
-                    _ => (false, 0, "000".to_string()),
-                }
-            }),
-        ));
-    }
-    let mut lines = Vec::new();
-    for (name, h) in handles {
-        let (ok, ms, code) = h.join().unwrap_or((false, 0, "000".into()));
-        lines.push(if ok {
-            format!("{}\tOK\t{}\t{}", name, ms, code)
-        } else {
-            format!("{}\tFAIL\t0\t{}", name, code)
+        let hit = hits.iter().find(|h| h.order == idx);
+        lines.push(match hit {
+            Some(h) if h.valid => {
+                format!("{}\tOK\t{}\t{}", name, h.latency_ms, h.http_code)
+            }
+            Some(h) if h.http_ok => format!("{}\tFAIL\t0\tbadbody", name),
+            Some(h) => format!("{}\tFAIL\t0\t{}", name, h.http_code),
+            None => format!("{}\tFAIL\t0\t000", name),
         });
     }
     lines
@@ -299,46 +268,65 @@ pub fn pick_open_url(curl: &Path, url: &str, entries: &[String]) -> Option<(Stri
             return Some((name, url.to_string()));
         }
     }
-    let (tx, rx) = std::sync::mpsc::channel::<(String, String)>();
-    let mut spawned = 0usize;
-    for ent in entries {
-        let (name, tpl, timeout) = parse_entry(ent);
-        if name.is_empty() {
-            continue;
+    let validate = |_h: &crate::probe::Hit| true;
+    let hits = crate::probe::probe(
+        curl,
+        &crate::probe::Spec {
+            url,
+            method: crate::probe::Method::Get,
+            entries,
+            timeout_min: 2,
+            timeout_max: 8,
+            stop: crate::probe::Stop::FirstValid { settle_ms: 0 },
+            capture_body: false,
+            direct_fallback: false,
+            scratch: None,
+            validate: &validate,
+        },
+    );
+    hits.into_iter()
+        .find(|h| h.valid)
+        .map(|h| (h.mirror_id, h.target))
+}
+
+/// 安装脚本下载地址选优：按镜像表并发 HEAD 探测（2xx/3xx 有效），成功者按耗时排序在前，
+/// 随后附直连原地址兜底；全部探测失败时只返回直连原地址（避免逐个撞不可达镜像）。
+pub fn rank_download_urls(curl: &Path, url: &str, entries: &[String]) -> Vec<(String, String)> {
+    if entries.len() == 1 {
+        let (name, tpl, _) = parse_entry(&entries[0]);
+        if name == "direct" && tpl == "{URL}" {
+            return vec![("direct".to_string(), url.to_string())];
         }
-        let target = expand(&tpl, url);
-        let tx = tx.clone();
-        let curl = curl.to_path_buf();
-        spawned += 1;
-        crate::util::spawn_small(move || {
-            let out = std::process::Command::new(&curl)
-                .arg("-4")
-                .arg("-sS")
-                .arg("-L")
-                .arg("-m")
-                .arg(timeout.clamp(2, 8).to_string())
-                .arg("-o")
-                .arg("/dev/null")
-                .arg("-w")
-                .arg("%{http_code}")
-                .arg(&target)
-                .stdin(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .output();
-            if let Ok(o) = out {
-                if o.status.success() {
-                    let code = String::from_utf8_lossy(&o.stdout);
-                    let code = code.trim();
-                    if code.starts_with('2') || code.starts_with('3') {
-                        let _ = tx.send((name.clone(), target.clone()));
-                    }
-                }
-            }
-        });
     }
-    drop(tx);
-    if spawned == 0 {
-        return None;
+    let validate = |_h: &crate::probe::Hit| true;
+    let hits = crate::probe::probe(
+        curl,
+        &crate::probe::Spec {
+            url,
+            method: crate::probe::Method::Head,
+            entries,
+            timeout_min: 1,
+            timeout_max: 6,
+            stop: crate::probe::Stop::WaitAll { extra_ms: 500 },
+            capture_body: false,
+            direct_fallback: false,
+            scratch: None,
+            validate: &validate,
+        },
+    );
+    let mut ok: Vec<&crate::probe::Hit> = hits.iter().filter(|h| h.valid).collect();
+    ok.sort_by_key(|h| (h.latency_ms, h.order));
+    let mut out: Vec<(String, String)> = Vec::new();
+    for h in ok {
+        if !out.iter().any(|(n, _)| *n == h.mirror_id) {
+            out.push((h.mirror_id.clone(), h.target.clone()));
+        }
     }
-    rx.recv().ok()
+    if out.is_empty() {
+        return vec![("direct".to_string(), url.to_string())];
+    }
+    if !out.iter().any(|(n, u)| n == "direct" && u == url) {
+        out.push(("direct".to_string(), url.to_string()));
+    }
+    out
 }

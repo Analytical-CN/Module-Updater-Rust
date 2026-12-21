@@ -60,3 +60,29 @@ require_device() {
     }
     MU_DEVICE=$DEVICE
 }
+
+# 失败日志分级输出：仍一次性吐出全部内容，但把错误/警告行按级别置顶标注，便于快速定位。
+# 用法: dump_failed_log <标签> <日志文件>
+dump_failed_log() {
+    LABEL=$1
+    LOG=$2
+    printf '===== %s 报错分级 =====\n' "$LABEL" >&2
+    awk '
+    {
+        line = $0
+        low = tolower(line)
+        if (low ~ /失败|错误|拒绝|不存在|未找到|未连接|没有在线|型号不符|缺少|缺失|不符|不一致|未变化|找不到|无 root|不可|中止|异常|inaccessible|not found|no such file|permission denied|denied|error|failed|abort|rc=[1-9]/ || line ~ /失败|错误|拒绝|不存在|未找到|未连接|没有在线|型号不符|缺少|缺失|不符|不一致|未变化|找不到|无 root|不可|中止|异常/) {
+            err = err sprintf("[ERROR] %4d  %s\n", NR, line)
+        } else if (low ~ /warn|注意|跳过|未匹配到|missing/ || line ~ /警告|注意|跳过|未匹配到/) {
+            wrn = wrn sprintf("[WARN]  %4d  %s\n", NR, line)
+        }
+    }
+    END {
+        if (err != "") printf "%s", err
+        if (wrn != "") printf "%s", wrn
+        if (err == "" && wrn == "") print "(无显式错误行，详见下方完整日志)"
+    }
+    ' "$LOG" >&2
+    printf '===== %s 完整日志 =====\n' "$LABEL" >&2
+    cat "$LOG" >&2
+}

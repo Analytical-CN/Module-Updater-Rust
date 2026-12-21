@@ -42,6 +42,13 @@ OUT=$(FAKE_LATE=false "$BIN" reboot-info)
 printf '%s\n' "$OUT" | grep -q '^REBOOT=hard$' || { echo "FAIL hard info: $OUT"; exit 1; }
 printf '%s\n' "$OUT" | grep -q '^DETECTED=1$' || { echo "FAIL hard detected: $OUT"; exit 1; }
 printf '%s\n' "$OUT" | grep -q '^PENDING=1$' || { echo "FAIL pending count: $OUT"; exit 1; }
+# 同版本热安装残留：modules_update 与已装版本/versionCode 相同，不算待重启
+mkdir -p "$T/modules/mod_same" "$T/modules_update/mod_same"
+printf 'id=mod_same\nname=Same\nversion=2.0\nversionCode=2\n' > "$T/modules/mod_same/module.prop"
+printf 'id=mod_same\nname=Same\nversion=2.0\nversionCode=2\n' > "$T/modules_update/mod_same/module.prop"
+OUT=$(FAKE_LATE=false "$BIN" reboot-info)
+printf '%s\n' "$OUT" | grep -q '^PENDING=1$' || { echo "FAIL same-version hot residue counted as pending: $OUT"; exit 1; }
+rm -rf "$T/modules/mod_same" "$T/modules_update/mod_same"
 
 echo "== reboot-info: 越狱/晚加载模式 → 软重启"
 OUT=$(FAKE_LATE=true "$BIN" reboot-info)

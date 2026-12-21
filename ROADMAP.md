@@ -12,6 +12,7 @@
 | 5 | KernelSU 官方仓库索引搜索 | 已定 | M2 |
 | 6 | 本机 zip 扫描 + 搜索多选安装 | 已定 | M1 |
 | 7 | 开机一次性检查（可选开关） | 已定 | M4 |
+| 8 | 安装脚本外部下载可达性（安装子进程网络垫片） | 已实现（beta1005） | M2 |
 
 ---
 
@@ -117,6 +118,13 @@
 ---
 
 ## 实施顺序与验收
+
+## 8. 安装脚本外部下载可达性（已实现，beta1005）
+
+**状态**：已随 beta1005 发布。实现细节与测试入口见 [`rust/README.md`](rust/README.md) 的「安装脚本网络垫片」与 `test/install_net_shim_test.sh`。
+
+**边界**：只覆盖通过 PATH 调用的 `curl`/`wget`；绝对路径、`busybox wget`、python/git 不受影响；镜像只改路由不改内容，不触碰 TLS。
+
 
 1. **M1（6）**：`zip.rs` + 三档扫描 + `scan-zips`/`install-zips` + poll 扩展 + WebUI 本地安装页 + 测试（Python `zipfile` 对拍、设备 Download/QQfile_recv 真实样本、Node UI 场景、真机试装一个 zip）。
 2. **M2（5）**：索引缓存 + `repo search/resolve` + 通用下载复用 + WebUI 搜索页 + 测试（索引字段解析、详情页 zip 链接提取、断网用缓存、真机真实搜索并安装一个可回退模块）。

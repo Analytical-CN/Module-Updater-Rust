@@ -91,20 +91,30 @@ impl Row {
 
 /// 读取有效的暂存清单：`modules_update/<id>/module.prop` 存在且 id 匹配。
 /// 仅残留 `modules/<id>/update` 标记或空目录不算待重启（用户手动删掉暂存内容后的脏状态）。
+/// 若暂存版本/versionCode 与当前已装 module.prop 完全一致（同版本热安装/重装残留），
+/// 视为已生效、不需要重启，不再计为待重启。
 pub fn staged_prop(paths: &Paths, id: &str) -> Option<crate::manifest::Prop> {
     let p = paths.modules_update_dir.join(id).join("module.prop");
     if !p.is_file() {
         return None;
     }
     let pr = crate::manifest::parse_prop(&p);
-    if pr.id == id {
-        Some(pr)
-    } else {
-        None
+    if pr.id != id {
+        return None;
     }
+    let inst = crate::manifest::parse_prop(&paths.modules_dir.join(id).join("module.prop"));
+    let sc = pr.version_code.trim();
+    if inst.id == id
+        && !sc.is_empty()
+        && sc == inst.version_code.trim()
+        && pr.version.trim() == inst.version.trim()
+    {
+        return None;
+    }
+    Some(pr)
 }
 
-/// 真实待重启判定：必须存在有效的 `modules_update/<id>/module.prop`（id 匹配）。
+/// 真实待重启判定：存在有效的 `modules_update/<id>/module.prop`（id 匹配且与已装版本不同）。
 pub fn is_staged(paths: &Paths, id: &str) -> bool {
     staged_prop(paths, id).is_some()
 }
@@ -401,12 +411,7 @@ fn scan_all(paths: Paths, mods: Vec<ModEntry>, entries: Vec<String>, prefetch: b
         let entries = entries.clone();
         handles.push(crate::util::spawn_small(move || {
             let tmp_dir = paths.tmp_dir.clone();
-            let eff: Vec<String> = if mirrors::is_github(&m.uj) {
-                entries.clone()
-            } else {
-                vec!["direct|{URL}|3".to_string()]
-            };
-            let pick = fetch::pick_fetch(&paths.curl, &tmp_dir, &m.id, &m.uj, &eff);
+            let pick = fetch::pick_fetch(&paths.curl, &tmp_dir, &m.id, &m.uj, &entries);
             let _ = fs::write(tmp_dir.join(format!("pick.{}", m.id)), pick.as_bytes());
             check_one(&paths, &m);
             stream_emit(&paths, &m.id);

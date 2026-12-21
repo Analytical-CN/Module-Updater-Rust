@@ -26,7 +26,8 @@ if not m1 or not m2:
     raise SystemExit("module.prop 缺少 version/versionCode")
 oldver, oldcode = m1.group(1).strip(), m2.group(1).strip()
 if oldver == ver and oldcode == code:
-    raise SystemExit(f"版本未变化: {ver} ({code})")
+    print(f"[bump] 已是目标版本 {ver} ({code})，无需变更", flush=True)
+    raise SystemExit(0)
 
 def edit(rel, fn):
     p = os.path.join(root, rel)
@@ -57,6 +58,7 @@ def bump_update_json(t):
 edit("update.json", bump_update_json)
 
 def bump_author_index(t):
+    """自身索引行 source 为 json= 动态解析；仅同步静态 version/versionCode 作缓存缺失兜底。"""
     out = []
     for ln in t.splitlines(keepends=True):
         if ln.startswith("adaptive_module_hub|"):
@@ -64,8 +66,6 @@ def bump_author_index(t):
             if len(f) >= 8:
                 f[2] = ver
                 f[3] = code
-                f[4] = (f[4].replace(f"Module-Updater-{oldver}.zip", f"Module-Updater-{ver}.zip")
-                        .replace(f"/releases/download/{oldver}/", f"/releases/download/{ver}/"))
                 ln = "|".join(f) + ("\n" if ln.endswith("\n") else "")
         out.append(ln)
     return "".join(out)

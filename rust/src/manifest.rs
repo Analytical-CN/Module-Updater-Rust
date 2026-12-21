@@ -172,9 +172,3 @@ fn changelog_field(s: &str) -> Option<String> {
 pub fn parse_manifest_file(path: &Path) -> Manifest {
     parse_manifest_text(&read_text(path))
 }
-
-/// 对应 mu_json_valid：文件非空且包含 `"versionCode"` 字样。
-pub fn json_valid(path: &Path) -> bool {
-    let s = read_text(path);
-    s.contains("\"versionCode\"")
-}

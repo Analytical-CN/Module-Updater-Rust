@@ -7,13 +7,14 @@ T="$HERE/out/mirtest"; rm -rf "$T"; mkdir -p "$T/root"
 export MU_ROOT="$T/root" CURL="$T/curl" MU_LOCK_DIR="$T/lock" KSUD="$T/noksud"
 cat > "$T/curl" <<'EOF'
 #!/bin/sh
-out=/dev/null; url=''
+out=''; url=''
 while [ $# -gt 0 ]; do
-  case "$1" in -o) out=$2; shift 2;; -w|-m) shift 2;; -sS|-L|-fLsS|-fsS) shift;;
+  case "$1" in -o) out=$2; shift 2;; -w|-m|--connect-timeout) shift 2;; -sS|-L|-fLsS|-fsS|-4|-I) shift;;
     http*) url=$1; shift;; *) shift;; esac
 done
-printf '# General\n.DS_Store\n.localized\n__MACOSX/\n'
-printf '\n__MU_META__200 0.123456'
+body='# General\n.DS_Store\n.localized\n__MACOSX/\n'
+if [ -n "$out" ] && [ "$out" != "/dev/null" ]; then printf '%b' "$body" > "$out"; fi
+printf '\n__MU_PROBE__200 0.123456'
 exit 0
 EOF
 chmod +x "$T/curl"
@@ -55,8 +56,12 @@ echo "$OUT" | grep -q '^gh-proxy	OK	'
 # 返回 200 但内容不是探针文件（错误页）必须判失败
 cat > "$T/curl_bad" <<'BADEOF'
 #!/bin/sh
-printf '<!doctype html><html>blocked</html>'
-printf '\n__MU_META__200 0.200000'
+out=''
+while [ $# -gt 0 ]; do
+  case "$1" in -o) out=$2; shift 2;; -w|-m|--connect-timeout) shift 2;; -4|-sS|-L|-I) shift;; http*) shift;; *) shift;; esac
+done
+if [ -n "$out" ] && [ "$out" != "/dev/null" ]; then printf '<!doctype html><html>blocked</html>' > "$out"; fi
+printf '\n__MU_PROBE__200 0.200000'
 exit 0
 BADEOF
 chmod +x "$T/curl_bad"

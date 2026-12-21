@@ -263,6 +263,9 @@ fn cleanup_legacy_install(paths: &Paths) {
 pub fn cmd_hotinstall(ctx: &mut Ctx) -> i32 {
     let paths = ctx.paths.clone();
     cleanup_legacy_install(&paths);
+    // 升级后旧清单缓存可能落后于本模块新版本：清掉缓存与历史中断临时文件，
+    // 让仓库列表先显示新兜底版本，刷新/安装时重建缓存
+    crate::repo::cleanup_stale_cache(&paths);
     // 是否为旧三段式（无 schema=2 标记）；旧版开启自动更新时曾自动安装 hook APK，
     // 迁移时把独立 LSPosed Hook 开关沿用为开启，避免升级后 Hook 意外失效。
     let file_exists = paths.opt_file.is_file();
@@ -316,7 +319,7 @@ pub fn cmd_hotinstall(ctx: &mut Ctx) -> i32 {
             let _ = run_hook_ctl(ctx, "uninstall");
         }
     }
-    println!("[Module Updater] beta1004 已热安装，无需重启。");
+    println!("[Module Updater] beta1005 已热安装，无需重启。");
     0
 }
 
