@@ -1,18 +1,18 @@
-# 待办与实现方案（1–7）
+# 待办与实现方案（1–8）
 
-> 基于 2026-12-18/19 讨论整理。状态：`已定`=结论明确待实现；`已定（无需改动）`=讨论后放弃改动；`待定`=尚未拍板。
+> 基于 2026-12-18/19 讨论整理，2026-12-22 按代码与 CHANGELOG 核对后同步状态。状态：`已实现`=代码已落地并有 CHANGELOG 记录；`已实现（无需改动）`=讨论后决定保持原样；`决定不做`=评估后确认不立项、文档闭环。
 > 当前基线：`adaptive_module_hub` / Module Updater、Rust `scripts/mu`（Android arm64）、WebUI 静态页、LSPosed 小模块直调 `scripts/mu hook`；无常驻。
 
 | # | 项目 | 状态 | 优先级 |
 |---|---|---|---|
-| 1 | 下载完整性（替代备份回滚/预检） | 已定（无需改动） | — |
-| 2 | 更新说明（changelog）展示 | 已定 | M3 |
-| 3 | 下载体积上限 / 可选 sha256 | 待定（建议只做上限） | 低 |
-| 4 | 镜像测速面板 / 自定义模板 | 待定 | 低 |
-| 5 | KernelSU 官方仓库索引搜索 | 已定 | M2 |
-| 6 | 本机 zip 扫描 + 搜索多选安装 | 已定 | M1 |
-| 7 | 开机一次性检查（可选开关） | 已定 | M4 |
-| 8 | 安装脚本外部下载可达性（安装子进程网络垫片） | 已实现（beta1005） | M2 |
+| 1 | 下载完整性（替代备份回滚/预检） | 已实现（无需改动） | — |
+| 2 | 更新说明（changelog）展示 | 已实现（beta1001） | — |
+| 3 | 下载体积上限 / 可选 sha256 | 决定不做 | — |
+| 4 | 镜像测速面板 / 自定义模板 | 已实现（beta1001） | — |
+| 5 | KernelSU 官方仓库索引搜索 | 已实现（beta1001） | — |
+| 6 | 本机 zip 扫描 + 搜索多选安装 | 已实现（beta1001） | — |
+| 7 | 开机一次性检查（可选开关） | 已实现（beta1001） | — |
+| 8 | 安装脚本外部下载可达性（安装子进程网络垫片） | 已实现（beta1005） | — |
 
 ---
 
@@ -25,7 +25,7 @@
 - 可选收尾（不改语义）：`-w '%{size_download}'` 记录字节数到 `dl.<id>` 日志行，仅用于 LOG 排障，不做阈值判断。
 - 不做：全量备份、上一版 zip 留存、安装前解析包内 `module.prop`（远程更新路径）。
 
-## 2. 更新说明（changelog）展示
+## 2. 更新说明（changelog）展示（已实现，beta1001）
 
 **结论**：有则展示、多模块分开组织、纯文本安全截断。
 
@@ -39,23 +39,25 @@
   - 全部经 `esc()`，不渲染 Markdown/HTML；无说明显示“未提供说明”。
 - 测试：`ui_options_test.js` 增多模块 changelog 展开场景；Rust 解析单测覆盖 string/array/缺失。
 
-## 3. 体积上限 / 校验和（待定）
+## 3. 体积上限 / 校验和（决定不做）
 
 **现状**：`updateJson` 无标准 `size`/`sha256` 字段，无法向源端核对。
 
-**建议实现**（待确认）：
-- 下载 zip 加体积上限：`curl --max-filesize 268435456`（256MB）+ 下载后 `metadata.len()` 复核，超限删除并 `DL_FAIL`；
-- 若清单带非标准 `sha256`/`size` 字段则校验，不带则跳过；
-- 镜像索引/详情 HTML 抓取限制 1MB。
+**结论（2026-12-22）：不做**。理由：
+- 现有 `curl -m 180` + `--speed-limit 1024 --speed-time 20` 已管住线路卡住/低速传输，异常超大包的主要来源（镜像污染、源被劫持）已由 TLS + 官方源挡掉大部分；
+- 正常模块 zip 几 MB 到几十 MB，256MB 上限几乎不会触发，收益极低；真有损坏包，`ksud module install` 解析时会失败，不会造成安全灾难；
+- sha256 需源端提供哈希才有意义，而 KernelSU `updateJson` 标准无此字段、生态内几乎无人提供，实际覆盖率极低，投入产出比不高。
 
-## 4. 镜像测速面板 / 自定义镜像模板（待定）
+以上仅为评估结论，**不改动任何下载代码**；第 1 项的完整性检查维持原样。
+
+## 4. 镜像测速面板 / 自定义镜像模板（已实现，beta1001）
 
 **建议实现**（待确认）：
 - 新子命令 `mu mirrors test`：对 `mirrors.conf` 各条目用固定小文件（GitHub raw 小文本）并发测速，输出 `名称<TAB>可用<TAB>毫秒`；WebUI 设置页“测试镜像”按钮展示。
 - 自定义镜像：WebUI 编辑 `mirrors.conf`，保存前校验每行 `名称|http(s)://...{URL}|超时`，白名单字符；`mirrors.set` 仅保留现有模式白名单不变。
 - 隐私边界：`is_github()` 规则不变，非 GitHub 不发第三方。
 
-## 5. KernelSU 官方仓库索引搜索（已定）
+## 5. KernelSU 官方仓库索引搜索（已实现，beta1001）
 
 **已实测**：
 - 索引：`https://modules.kernelsu.org/search/zh-CN.json`（45,643 B，`schemaVersion:1`，当前 86 个模块，字段：`id/name/summary/authors/tags/metamodule/kind/version/updatedAt/stars/url`）。
@@ -72,7 +74,7 @@
 - WebUI：搜索框（加载/刷新索引、loading 提示首拉 ~5 s）、结果列表显示 名称 + id + 作者 + version + 摘要 + star/更新时间 + metamodule 标记；每项“下载并安装”按钮二次确认。
 - 不做：运行时爬 GitHub Search API；不静默自动安装搜索结果；不镜像第三方索引。
 
-## 6. 本机 zip 扫描 + 搜索多选安装（已定，优先）
+## 6. 本机 zip 扫描 + 搜索多选安装（已实现，beta1001）
 
 **ZIP 读取（自研最小实现，`zip.rs`）**：
 - 尾部 `pread` ≤64KB+22 找 EOCD（`0x06054b50`）；校验注释长度；识别 ZIP64 locator（能处理则处理，否则标记跳过）。
@@ -91,7 +93,7 @@
 | T2 常规全盘 | `/data/media/0` 递归深度 ≤4；黑名单 `Android/data`（除 T1）、`Android/obb`、`.thumbnails`、`.trash`、`Lost.Dir`、隐藏目录；`*.zip` 不区分大小写 |
 | T3 深度私有（显式开关） | `/data/user/0/<pkg>` 指定子目录：QQ `files/QQfile_recv`、微信 `files`/`MicroMsg`（排除 `cache`/`webview_tmpl`/`appbrand`）、夸克/迅雷下载缓存 |
 
-- 已知限制：聊天软件改成无扩展名哈希文件时扫不到；后续可选“魔数嗅探”仅限 T1/T3 白名单目录。
+- 魔数嗅探（已实现）：T1/T3 白名单目录对非 `.zip` 文件读文件头 `PK\x03\x04` 判定，兜住聊天软件改成无扩展名/伪扩展名哈希名的模块包；T2/T4 全盘不做嗅探（避免海量文件读头开销），命中后仍走完整 EOCD → 中央目录 → `module.prop` 校验，隐藏文件始终跳过。
 - 去重：`(dev,ino)`；同一 id 多个 zip 标冲突，保留用户勾选项。
 
 **流式任务与协议**：
@@ -104,7 +106,7 @@
 - 安装：持现有跨进程锁，逐项 `ksud module install <path>`，每项输出 `ZIPINSTALL<TAB>idx<TAB>OK|FAIL` 与 LOG；全部结束汇总。包在安装前再次确认存在。
 - 只读扫描：不移动/删除用户文件；不变 APK，保留模块形态。
 
-## 7. 开机一次性检查（已定，可选开关）
+## 7. 开机一次性检查（已实现，beta1001）
 
 - 开关：新增持久化设置 `boot_check`（0/1，默认 0），保存到 `options.conf` 及 `ksud module config` 键 `boot_check`；WebUI 设置页开关。
 - 入口：模块根 `service.sh`（打包加入；由 KernelSU late_start 以 root 执行一次）：
@@ -117,20 +119,21 @@
 
 ---
 
-## 实施顺序与验收
-
 ## 8. 安装脚本外部下载可达性（已实现，beta1005）
 
 **状态**：已随 beta1005 发布。实现细节与测试入口见 [`rust/README.md`](rust/README.md) 的「安装脚本网络垫片」与 `test/install_net_shim_test.sh`。
 
 **边界**：只覆盖通过 PATH 调用的 `curl`/`wget`；绝对路径、`busybox wget`、python/git 不受影响；镜像只改路由不改内容，不触碰 TLS。
 
+---
 
-1. **M1（6）**：`zip.rs` + 三档扫描 + `scan-zips`/`install-zips` + poll 扩展 + WebUI 本地安装页 + 测试（Python `zipfile` 对拍、设备 Download/QQfile_recv 真实样本、Node UI 场景、真机试装一个 zip）。
-2. **M2（5）**：索引缓存 + `repo search/resolve` + 通用下载复用 + WebUI 搜索页 + 测试（索引字段解析、详情页 zip 链接提取、断网用缓存、真机真实搜索并安装一个可回退模块）。
-3. **M2 附带（1）**：保持现状不改；仅回归 `DL_FAIL` 覆盖截断/404。
-4. **M3（2）**：changelog 解析/侧车/status/WebUI 展开 + Node/Rust 测试。
-5. **M4（7）**：`service.sh` + `bootcheck` + 设置开关 + 离线静默测试（模拟无网）。
-6. **待你拍板的 3/4**：确认后再排期。
+## 实施顺序与验收
+
+1. ~~**M1（6）**~~ ✅ 已完成：`zip.rs` + 三档扫描 + `scan-zips`/`install-zips` + poll 扩展 + WebUI 本地安装页 + 测试（Python `zipfile` 对拍、设备 Download/QQfile_recv 真实样本、Node UI 场景、真机试装一个 zip）。
+2. ~~**M2（5）**~~ ✅ 已完成：索引缓存 + `repo search/resolve` + 通用下载复用 + WebUI 搜索页 + 测试（索引字段解析、详情页 zip 链接提取、断网用缓存、真机真实搜索并安装一个可回退模块）。
+3. ~~**M2 附带（1）**~~ ✅ 已完成（保持现状）：仅回归 `DL_FAIL` 覆盖截断/404。
+4. ~~**M3（2）**~~ ✅ 已完成：changelog 解析/侧车/status/WebUI 展开 + Node/Rust 测试。
+5. ~~**M4（7）**~~ ✅ 已完成：`service.sh` + `bootcheck` + 设置开关 + 离线静默测试（模拟无网）。
+6. ~~**待拍板（3）**~~ ✅ 已闭环：下载体积上限 / 可选 sha256 经评估决定不做（理由见第 3 项）；至此 1–8 项全部收敛，无剩余待办。
 
 **统一回归护栏**：`sh test/sim.sh`、`hook_sim.sh`、`persist_test.sh`、`perm_test.sh`、`node test/ui_options_test.js`、新增 Rust `cargo test`（zip 解析/inflate/changelog/repo HTML 提取），每次发版前在 Y700 真机走一遍：扫描 → 多选安装、搜索 → 解析 → 安装、changelog 展示、重启后开机检查（关/开）。

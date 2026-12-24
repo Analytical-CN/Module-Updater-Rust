@@ -162,6 +162,18 @@ pub fn read_module_prop(path: &Path) -> Option<String> {
     Some(String::from_utf8_lossy(&raw).into_owned())
 }
 
+/// 魔数嗅探：读文件头 4 字节判断是否为 ZIP 本地文件头（`PK\x03\x04`）。
+/// 用于聊天软件把模块包改成无扩展名哈希名的场景；命中后仍须走完整
+/// EOCD → 中央目录 → `module.prop` 校验，避免误报。
+pub fn is_zip_magic(path: &Path) -> bool {
+    let mut f = match File::open(path) {
+        Ok(f) => f,
+        Err(_) => return false,
+    };
+    let mut head = [0u8; 4];
+    f.read_exact(&mut head).is_ok() && head == LOCAL_SIG
+}
+
 /// 扫描时快速判断根目录是否存在 `README.md`（不区分大小写，仅查中央目录，不解压）。
 pub fn has_readme(path: &Path) -> bool {
     let mut f = match File::open(path) {

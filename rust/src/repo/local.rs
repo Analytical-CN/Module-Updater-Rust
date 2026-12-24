@@ -1,6 +1,6 @@
 //! 本地索引 `repo-indexes/*.conf` 解析、统一解析缓存与列表行组装。
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::fs;
 use std::process::Command;
 
@@ -193,8 +193,21 @@ pub(super) fn parse_local_line(line: &str) -> Option<(LocalEntry, String)> {
     Some((entry, device))
 }
 
+/// 重复身份（同 id 同归一化 name）时的胜者判定：
+/// 双方 `versionCode` 都能解析为非负整数且新值更大 → 后条顶替先条；
+/// 相等、或任一方 versionCode 缺失/非法 → 保持先出现的（文件序稳定语义，
+/// 手工精选文件天然排在官方索引之前）。
+fn should_replace(old_code: &str, new_code: &str) -> bool {
+    match (old_code.parse::<u64>(), new_code.parse::<u64>()) {
+        (Ok(a), Ok(b)) => b > a,
+        _ => false,
+    }
+}
+
 /// 读取模块目录 `repo-indexes/*.conf` 的全部本地索引（文件名排序、文件内行序）：
-/// 过滤设备不匹配条目、同 id 仅保留首个（后者不覆盖前者，多文件/多行冲突取先出现的）。
+/// 过滤设备不匹配条目；身份 = `(id, 归一化 name)`，同 id 不同名视为两个模块，
+/// 同 id 同名去重——versionCode 更高者胜出并**原地顶替**（列表位置不变，
+/// 其余情况保持先出现的条目）。
 pub(super) fn load_local_index(paths: &Paths) -> Vec<LocalEntry> {
     let dir = local_index_dir(paths);
     let mut files: Vec<std::path::PathBuf> = match fs::read_dir(&dir) {
@@ -207,8 +220,8 @@ pub(super) fn load_local_index(paths: &Paths) -> Vec<LocalEntry> {
     files.sort();
     let model = device_model();
     let mut out: Vec<LocalEntry> = Vec::new();
-    // 身份 = (id, 归一化 name)：同 id 不同名视为两个模块，同 id 同名才去重
-    let mut seen: HashSet<(String, String)> = HashSet::new();
+    // 身份 → 在 out 中的占位下标；重复时按 versionCode 判定是否顶替
+    let mut seen: HashMap<(String, String), usize> = HashMap::new();
     for fp in files {
         let text = read_text(&fp);
         for line in crate::util::split_lines(&text) {
@@ -218,8 +231,17 @@ pub(super) fn load_local_index(paths: &Paths) -> Vec<LocalEntry> {
             if !device.is_empty() && device != model {
                 continue;
             }
-            if seen.insert((e.id.clone(), norm_module_name(&e.name))) {
-                out.push(e);
+            let key = (e.id.clone(), norm_module_name(&e.name));
+            match seen.get(&key) {
+                None => {
+                    seen.insert(key, out.len());
+                    out.push(e);
+                }
+                Some(&idx) => {
+                    if should_replace(&out[idx].version_code, &e.version_code) {
+                        out[idx] = e;
+                    }
+                }
             }
         }
     }
@@ -416,5 +438,117 @@ pub(super) fn stale_source_count(paths: &Paths, ttl_secs: i64) -> usize {
             None => true,
         })
         .count()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::{Path, PathBuf};
+
+    #[test]
+    fn should_replace_only_on_higher_valid_code() {
+        // 后条更高 → 顶替；相等/更低 → 保留先条
+        assert!(should_replace("100", "200"));
+        assert!(!should_replace("200", "100"));
+        assert!(!should_replace("200", "200"));
+        // 任一方 versionCode 缺失或非法 → 无法比较，保持先条
+        assert!(!should_replace("", "200"));
+        assert!(!should_replace("200", ""));
+        assert!(!should_replace("abc", "200"));
+        assert!(!should_replace("200", "-1"));
+        // 大 versionCode（如 LSPosed 7982）不溢出
+        assert!(should_replace("7981", "7982"));
+    }
+
+    /// 最小 Paths：仅 root 指向临时目录，其余字段空置。
+    fn test_paths(dir: &std::path::Path) -> Paths {
+        Paths {
+            root: dir.to_path_buf(),
+            modules_dir: PathBuf::new(),
+            modules_update_dir: PathBuf::new(),
+            ksud: PathBuf::new(),
+            curl: PathBuf::new(),
+            tmp_dir: PathBuf::new(),
+            state_file: PathBuf::new(),
+            result_file: PathBuf::new(),
+            stream_file: PathBuf::new(),
+            lock_dir: PathBuf::new(),
+            opt_file: PathBuf::new(),
+            mode_file: PathBuf::new(),
+            conf_file: PathBuf::new(),
+            zip_manifest: PathBuf::new(),
+            zip_cache: PathBuf::new(),
+            zip_state: PathBuf::new(),
+            zip_stop: PathBuf::new(),
+            inst_state: PathBuf::new(),
+            repo_index: PathBuf::new(),
+            repo_zip: PathBuf::new(),
+            changelog_file: PathBuf::new(),
+            boot_check_file: PathBuf::new(),
+            lsp_hook_file: PathBuf::new(),
+            no_interactive_file: PathBuf::new(),
+            support_file: PathBuf::new(),
+            dev_build_file: PathBuf::new(),
+        }
+    }
+
+    fn temp_root(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!(
+            "mu_local_test_{}_{}",
+            tag,
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("repo-indexes")).unwrap();
+        d
+    }
+
+    #[test]
+    fn duplicate_identity_higher_code_replaces_in_place() {
+        let root = temp_root("replace");
+        let idx = root.join("repo-indexes");
+        // a.conf 先出现（低版本），b.conf 后出现（高版本）→ 后者顶替前者
+        std::fs::write(
+            idx.join("a.conf"),
+            "m1|Old Name|v1|100|json=https://example.com/a.json|A|旧简介|2026-01-01\nm2|Solo|v1|5|zip=https://example.com/solo.zip|A||\n",
+        )
+        .unwrap();
+        std::fs::write(
+            idx.join("b.conf"),
+            "m1|old name|v2|200|gh=example/old|B|新简介|2026-12-01\n",
+        )
+        .unwrap();
+        let out = load_local_index(&test_paths(&root));
+        assert_eq!(out.len(), 2, "同 id 同名去重后只保留一条 m1");
+        // 归一化 name 相同（old name == Old Name），高 versionCode 顶替
+        assert_eq!(out[0].version_code, "200");
+        assert_eq!(out[0].version, "v2");
+        // 占位不变：m1 仍在列表首位，m2 次序不受影响
+        assert_eq!(out[1].id, "m2");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn duplicate_identity_lower_or_missing_code_keeps_first() {
+        let root = temp_root("keep");
+        let idx = root.join("repo-indexes");
+        std::fs::write(
+            idx.join("a.conf"),
+            "m1|Mod|v1|300|json=https://example.com/a.json|A|先条|2026-01-01\n",
+        )
+        .unwrap();
+        // 后条版本更低 → 不顶替；code 缺失 → 不顶替；不同名 → 并存
+        std::fs::write(
+            idx.join("b.conf"),
+            "m1|Mod|v0|100|gh=example/low|B|低版本|2026-01-02\nm1|Mod|v9||gh=example/nocode|B|无code|2026-01-03\nm1|Renamed|v9|999|gh=example/other|B|别名并存|2026-01-04\n",
+        )
+        .unwrap();
+        let out = load_local_index(&test_paths(&root));
+        assert_eq!(out.len(), 2, "m1|Mod 保留先条，m1|Renamed 并存");
+        assert_eq!(out[0].version_code, "300");
+        assert_eq!(out[0].version, "v1");
+        assert_eq!(out[1].name, "Renamed");
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }
 

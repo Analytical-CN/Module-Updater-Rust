@@ -65,6 +65,16 @@ put_mod(f"{SCAN}/tencent/QQfile_recv/legacy.zip", "z_qq_legacy")
 put_mod(f"{SCAN}/Android/data/com.tencent.mm/MicroMsg/hash/Download/wx.zip", "z_wx")
 put_mod(f"{SD}/123云盘/sd_123.zip", "z_sd_123")
 put_mod(f"{PRIV}/com.quark.browser/files/filedownloader/quark_priv.zip", "z_quark_priv")
+# 魔数嗅探夹具：聊天软件改为无扩展名/伪扩展名哈希名的模块包
+put_mod(f"{SCAN}/Download/a3f9c2e1b4d5", "z_hash_dl")
+put_mod(f"{SCAN}/Android/data/com.tencent.mobileqq/Tencent/QQfile_recv/9f8e7d6c.dat", "z_hash_qq")
+put_mod(f"{PRIV}/com.tencent.mobileqq/files/QQfile_recv/deadbeef", "z_hash_priv")
+# 嗅探不应误报：损坏 zip、非 zip 文件、隐藏文件
+open(f"{SCAN}/Download/corrupt_hash", "wb").write(b"PK\x03\x04garbage" + os.urandom(64))
+open(f"{SCAN}/Download/plain_hash", "wb").write(b"not a zip file at all")
+put_mod(f"{SCAN}/Download/.hidden_hash", "z_hidden_hash")
+# 白名单外目录：T1 不覆盖，T2/T4 全盘不嗅探，任何档都不应命中
+put_mod(f"{SCAN}/other/deep/sub/hash_outside", "z_hash_outside")
 
 
 def env_for():
@@ -105,26 +115,31 @@ ids1, st1 = run("t1")
 expect1 = ["z_good", "z_stored", "z_uc", "z_qq", "z_comment",
            "z_quark_dl", "z_quark_app", "z_qq_legacy", "z_wx",
            "z_sd_root", "z_sd_dl", "z_sd_thunder", "z_sd_magisk", "z_sd_qq", "z_sd_123"]
-assert sorted(ids1) == sorted(expect1), ids1
+# T1 白名单开启魔数嗅探：命中无扩展名/伪扩展名哈希包，不误报损坏/非 zip/隐藏文件
+sniff1 = ["z_hash_dl", "z_hash_qq"]
+assert sorted(ids1) == sorted(expect1 + sniff1), ids1
 ids2, st2 = run("t2")
-# T2 限深全盘（默认扫描的全盘部分，深度上限 5）：覆盖浅层但漏掉 too_deep 与更深的微信账号 Download
+# T2 限深全盘（默认扫描的全盘部分，深度上限 5）：覆盖浅层但漏掉 too_deep 与更深的微信账号 Download；
+# 全盘不做魔数嗅探，故哈希包不命中
 expect2 = [x for x in expect1 if x != "z_wx"] + ["z_deep", "z_sd_deep"]
 assert sorted(ids2) == sorted(expect2), ids2
 # 默认扫描 = t1 白名单 + t2 限深全盘：白名单补齐微信深层目录与所有浅层
 ids12, _ = run("t1,t2")
-expect12 = expect1 + ["z_deep", "z_sd_deep"]
+expect12 = expect1 + ["z_deep", "z_sd_deep"] + sniff1
 assert sorted(ids12) == sorted(expect12), ids12
 ids4, st4 = run("t4")
-# T4 不限深度全盘：包含 Android/data/tencent 与 too_deep 等全部子目录
+# T4 不限深度全盘：包含 Android/data/tencent 与 too_deep 等全部子目录；不做嗅探
 expect4 = expect1 + ["z_deep", "z_toodeep", "z_sd_deep"]
 assert sorted(ids4) == sorted(expect4), ids4
 ids3, st3 = run("t3")
-assert sorted(ids3) == sorted(["z_priv", "z_quark_priv"]), ids3
+# T3 私有区同样开启嗅探
+assert sorted(ids3) == sorted(["z_priv", "z_quark_priv", "z_hash_priv"]), ids3
 ids13, _ = run("t1,t3")
-assert sorted(ids13) == sorted(expect1 + ["z_priv", "z_quark_priv"]), ids13
+assert sorted(ids13) == sorted(expect1 + ["z_priv", "z_quark_priv"] + sniff1 + ["z_hash_priv"]), ids13
 # 全盘扫描模式 = 不限深全盘 + 应用私有
 ids43, _ = run("t4,t3")
-assert sorted(ids43) == sorted(expect4 + ["z_priv", "z_quark_priv"]), ids43
+assert sorted(ids43) == sorted(expect4 + ["z_priv", "z_quark_priv", "z_hash_priv"]), ids43
+assert "z_hidden_hash" not in ids1 and "z_hash_outside" not in ids43
 assert "phase=done" in st1
 
 # 本地移动 / 删除（扫描根校验 + manifest 重写 + 目标同名自动后缀）

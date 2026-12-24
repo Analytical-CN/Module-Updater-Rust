@@ -225,7 +225,19 @@ impl<'a> ScanCtx<'a> {
         }
     }
 
-    fn scan_flat(&mut self, dir: &Path) {
+    /// 候选筛选：常规 `.zip` 后缀直接命中；`sniff` 开启时对非 `.zip` 文件做魔数嗅探，
+    /// 兜住聊天软件改成无扩展名/伪扩展名哈希名的模块包。隐藏文件始终跳过。
+    fn is_candidate(&self, path: &Path, name: &str, sniff: bool) -> bool {
+        if name.starts_with('.') {
+            return false;
+        }
+        if name.to_ascii_lowercase().ends_with(".zip") {
+            return true;
+        }
+        sniff && crate::zip::is_zip_magic(path)
+    }
+
+    fn scan_flat(&mut self, dir: &Path, sniff: bool) {
         if let Ok(rd) = fs::read_dir(dir) {
             for e in rd.flatten() {
                 if self.check_stop() {
@@ -239,7 +251,7 @@ impl<'a> ScanCtx<'a> {
                     continue;
                 }
                 let name = e.file_name().to_string_lossy().into_owned();
-                if name.starts_with('.') || !name.to_ascii_lowercase().ends_with(".zip") {
+                if !self.is_candidate(&e.path(), &name, sniff) {
                     continue;
                 }
                 self.process(&e.path());
@@ -247,7 +259,7 @@ impl<'a> ScanCtx<'a> {
         }
     }
 
-    fn scan_tree(&mut self, root: &Path, max_depth: usize, skip_names: &[&str]) {
+    fn scan_tree(&mut self, root: &Path, max_depth: usize, skip_names: &[&str], sniff: bool) {
         let mut stack: Vec<(PathBuf, usize)> = vec![(root.to_path_buf(), 0)];
         while let Some((dir, depth)) = stack.pop() {
             if self.check_stop() {
@@ -276,10 +288,7 @@ impl<'a> ScanCtx<'a> {
                     if depth < max_depth {
                         stack.push((e.path(), depth + 1));
                     }
-                } else if ft.is_file()
-                    && !name.starts_with('.')
-                    && name.to_ascii_lowercase().ends_with(".zip")
-                {
+                } else if ft.is_file() && self.is_candidate(&e.path(), &name, sniff) {
                     self.process(&e.path());
                 }
             }
@@ -635,7 +644,7 @@ pub fn cmd_scan_zips(paths: &Paths, tiers: &str) -> i32 {
                 break;
             }
             // 卷根目录下的顶层 zip（如根目录直放的模块包；内置与 SD 卡都扫）
-            sc.scan_flat(base);
+            sc.scan_flat(base, true);
             for w in T1_RELS {
                 if sc.stopped {
                     break;
@@ -645,9 +654,9 @@ pub fn cmd_scan_zips(paths: &Paths, tiers: &str) -> i32 {
                     continue;
                 }
                 if w.depth <= 1 {
-                    sc.scan_flat(&d);
+                    sc.scan_flat(&d, true);
                 } else {
-                    sc.scan_tree(&d, w.depth, w.skips);
+                    sc.scan_tree(&d, w.depth, w.skips, true);
                 }
                 sc.maybe_progress();
             }
@@ -664,6 +673,7 @@ pub fn cmd_scan_zips(paths: &Paths, tiers: &str) -> i32 {
                 base,
                 5,
                 &["System Volume Information", "$RECYCLE.BIN", "Lost.Dir"],
+                false,
             );
         }
     }
@@ -678,6 +688,7 @@ pub fn cmd_scan_zips(paths: &Paths, tiers: &str) -> i32 {
                 base,
                 usize::MAX,
                 &["System Volume Information", "$RECYCLE.BIN", "Lost.Dir"],
+                false,
             );
         }
     }
@@ -696,7 +707,7 @@ pub fn cmd_scan_zips(paths: &Paths, tiers: &str) -> i32 {
         for (rel, depth, skips) in roots {
             let d = priv_root.join(rel);
             if d.is_dir() {
-                sc.scan_tree(&d, *depth, skips);
+                sc.scan_tree(&d, *depth, skips, true);
             }
             if sc.stopped {
                 break;

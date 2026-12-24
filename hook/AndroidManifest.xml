@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="cn.analytical.modulesupdater.hook"
-    android:versionCode="1005"
-    android:versionName="beta1005">
+    android:versionCode="2001"
+    android:versionName="beta2001">
 
     <application
         android:allowBackup="false"
