@@ -111,7 +111,7 @@ enum FetchRes {
     Fail,
 }
 
-fn sync_lock_dir(paths: &Paths) -> PathBuf {
+pub(super) fn sync_lock_dir(paths: &Paths) -> PathBuf {
     PathBuf::from(format!("{}.sync", paths.lock_dir.display()))
 }
 fn meta_path(paths: &Paths) -> PathBuf {
@@ -299,6 +299,13 @@ pub fn cmd_repo_sync(paths: &Paths, args: &[String]) -> i32 {
     cmd.process_group(0);
     match cmd.spawn() {
         Ok(_) => {
+            // 短暂等待子进程拿到锁，缩小 WebUI 状态查询的启动竞态
+            for _ in 0..15 {
+                if crate::lock::is_held(&sync_lock_dir(paths)) {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
             println!("SYNC scheduled");
             0
         }
@@ -306,7 +313,7 @@ pub fn cmd_repo_sync(paths: &Paths, args: &[String]) -> i32 {
     }
 }
 
-fn sync_once(paths: &Paths) -> bool {
+pub(super) fn sync_once(paths: &Paths) -> bool {
     // 官方索引与 MMA 索引互不依赖：并行执行，缩短后台同步总耗时。
     let p2 = paths.clone();
     let official = spawn_small(move || {

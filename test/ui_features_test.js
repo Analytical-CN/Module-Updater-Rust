@@ -27,7 +27,7 @@ function makeEl(id) {
 const ids = ['list','listInfo','num','heroTitle','heroSub','dot','check','update','mode','save','logbox','log','toast','optSeg','optDesc','modal','mBody','mLater','mUpdate','doneBar','mTitle',
  'tabUpdate','tabInstall','tabSettings','panelUpdate','panelInstall','panelSettings','instLocalTab','instRepoTab','instLocal','instRepo',
  'scanBtn','cancelScan','scanMode','scanModeDefault','scanModeQuick','scanModeFull','scanProgress','zipSearch','zipSelectAll','zipList','zipScanFoot','zipScanFootText','instBar','instInfo','installSel','moveSel','deleteSel','zipDone',
- 'repoSearch','repoSearchBtn','repoMeta','repoRefresh','repoSyncBtn','repoList','repoDone','repoChips','repoViewList','repoViewGrid','mirrorTest','mirrorTestInfo','mirrorResults','customMirror','customMirrorBtn',
+ 'repoSearch','repoSearchBtn','repoMeta','repoRefresh','repoList','repoDone','repoChips','repoViewList','repoViewGrid','mirrorTest','mirrorTestInfo','mirrorResults','customMirror','customMirrorBtn',
  'mirrorConf','mirrorSaveConf','mirrorResetConf','mirrorMsg','bootSwitch','hookSwitch','noInputSwitch',
  'heroCard','listHead','scriptPanel','scriptTitle','scriptSub','scriptBadge','scriptDone','scriptEvents','scriptLog','scriptBack',
  'readmeModal','rmTitle','rmBody','rmClose','rebootFab','rebootLabel',
@@ -120,8 +120,10 @@ function run() {
       return reply(0, 'https://xsadwsd.kdns.fr/https://github.com/Analytical-CN\n');
     }
     if (cmd.indexOf("' repo warm") >= 0) return reply(0, 'WARM scheduled\n');
+    if (cmd.indexOf("' repo refresh status") >= 0) return reply(0, 'REFRESH running=0 done=1234\n');
+    if (cmd.indexOf("' repo refresh --sched") >= 0) return reply(0, 'REFRESH scheduled base=1000\n');
     if (cmd.indexOf("' repo sync status") >= 0) return reply(0, 'SYNC fetched=1798120402 count=57 mmr=24 mmr_err=0 running=0\n');
-    if (cmd.indexOf("' repo sync") >= 0) return reply(0, 'SYNC fresh\n');
+    if (cmd.indexOf("' repo sync") >= 0) return reply(0, 'SYNC scheduled\n');
     if (cmd.indexOf("' repo token set ") >= 0) return reply(0, 'TOKEN set\n');
     if (cmd.indexOf("' repo token clear") >= 0) return reply(0, 'TOKEN cleared\n');
     if (cmd.indexOf("' repo token") >= 0) return reply(0, 'TOKEN none\n');
@@ -129,6 +131,8 @@ function run() {
       'dualwifi\t双频并联\tv1.47\tAnalytical_CN\t0\t2026-12-19\t0\t双 WiFi\t\t\t\t\tlocal\n' +
       'charge_boost\tCharge Boost\tv1.0.0\tAnalytical_CN\t0\t2026-12-19\t0\t亮屏快充\t\t\t\t\tlocal\n' +
       'tailscaled-next\tTailscaled Next\tbeta1001\tAnalytical_CN\t0\t2026-12-19\t0\tTailscale\tbeta1000\t900\t\t\tlocal\n' +
+      'same_ver_mod\tSameVer Mod\tv2.2.3\tG\t0\t2026-12-18\t0\t版本标签带编号说明不应算更新\tv2.2.3 (7982)\t7982\t\t\tlocal\t\t\t\n' +
+      'same_code_mod\tSameCode Mod\tv2.0\tG\t0\t2026-12-18\t0\t版本号数字相同不应算更新\t1.0\t55\t\t\tlocal\t55\t\t\n' +
       'demo_mod\t演示模块\tv2.0\tA,B\t42\t2026-12-18T00:00:00Z\t0\t一行简介\t1.0\t5\t1.1\t6\n' +
       'old_mod\t旧版模块\tv1.0\tOld\t0\t2026-12-18T00:00:00Z\t0\t旧版本\t2.0\t20\t\t\t\t10\n' +
       'zygisksu\tNeoZygisk\tv2.4\tJingMatrix\t0\t2026-12-21\t0\t基于 ptrace 的 Zygote 注入\t\t\t\t\tlocal\t289\tZygisk Next\t\n' +
@@ -207,6 +211,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const tabRepoPos = HTML.indexOf('id="instRepoTab"'), tabLocalPos = HTML.indexOf('id="instLocalTab"');
   assert(tabRepoPos > 0 && tabLocalPos > tabRepoPos && HTML.indexOf('>模块仓库</button>') > tabRepoPos, '模块仓库应在本地安装之前并显示新文案');
   assert(HTML.indexOf('>仓库搜索</button>') < 0, '旧文案「仓库搜索」应清理');
+  assert(HTML.indexOf('id="repoRefresh"') >= 0 && HTML.indexOf('id="repoSyncBtn"') < 0 && HTML.indexOf('立即同步') < 0, '仓库页刷新与同步按钮应合并为单一「刷新索引」');
   // 自定义镜像下拉：点击原位展开、选择后更新隐藏 select 与按钮文案
   els.modeBtn.click();
   assert(els.modeMenu.hidden === false && els.modeMenu.innerHTML.indexOf('data-mode-v="gh-proxy"') >= 0, '点击自定义下拉应原位展开选项：' + els.modeMenu.innerHTML);
@@ -231,10 +236,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert(els.repoList.innerHTML.indexOf('class="item fade-up"') >= 0, '仓库结果新条目应播放统一出现动效');
   // 后台预热本地索引：首次加载列表后异步调用 repo warm；调度成功则延时静默重载列表
   assert(calls.slice(nInst).some(c => c.indexOf("' repo warm 1800") >= 0), '首次进入仓库页应异步预热本地索引：' + calls.slice(nInst).join('|'));
-  assert(calls.slice(nInst).some(c => c.indexOf("' repo sync 43200") >= 0), '首次进入仓库页应异步调度自动索引同步：' + calls.slice(nInst).join('|'));
+  assert(calls.slice(nInst).some(c => c.indexOf("' repo sync 0") >= 0), '首次进入仓库页应自动立刻同步（强制 repo sync 0）：' + calls.slice(nInst).join('|'));
   const repoListBefore = calls.filter(c => c.indexOf("' repo list") >= 0).length;
-  await wait(5900);
-  assert(calls.filter(c => c.indexOf("' repo list") >= 0).length === repoListBefore + 1, '后台预热调度后应静默重载仓库列表');
+  await wait(6100);
+  assert(calls.filter(c => c.indexOf("' repo list") >= 0).length === repoListBefore + 2, '自动同步结束与后台预热调度后应各自静默重载仓库列表：' + (calls.filter(c => c.indexOf("' repo list") >= 0).length - repoListBefore));
+  assert(calls.some(c => c.indexOf("' repo sync status") >= 0), '自动同步应通过 repo sync status 轻量轮询（不重复调度）');
   await wait(40);
   assert(/自动索引 57\+24 条 · \d\d-\d\d \d\d:\d\d 同步/.test(els.repoMeta.textContent), '仓库页应显示自动索引条数与上次同步时间：' + els.repoMeta.textContent);
   assert(calls.some(c => c.indexOf("' repo sync status") >= 0), '仓库页应查询自动同步状态');
@@ -371,7 +377,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   els.scriptBack.click();
   await wait(30);
 
-  assert(els.repoMeta.textContent.indexOf('索引 8 个模块（官方 3 · 本地 5）') >= 0, '仓库计数文案应区分官方/本地索引：' + els.repoMeta.textContent);
+  assert(els.repoMeta.textContent.indexOf('索引 10 个模块（官方 3 · 本地 7）') >= 0, '仓库计数文案应区分官方/本地索引：' + els.repoMeta.textContent);
   {
     const ht = els.repoList.innerHTML;
     const posDw = ht.indexOf('双频并联'), posDemo = ht.indexOf('演示模块'), posSelf = ht.indexOf('Module Updater');
@@ -383,14 +389,33 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     els.repoChips.dispatch('click', { target: { hasAttribute: k => k === 'data-flt', getAttribute: k => k === 'data-flt' ? 'upd' : null, parentNode: els.repoChips } });
     assert(calls.length === nf, '可更新筛选不应触发根调用');
     assert(els.repoList.innerHTML.indexOf('Tailscaled Next') >= 0 && els.repoList.innerHTML.indexOf('双频并联') < 0, '可更新筛选应只保留可更新条目：' + els.repoList.innerHTML.slice(0, 120));
+    assert(els.repoList.innerHTML.indexOf('SameVer Mod') < 0 && els.repoList.innerHTML.indexOf('SameCode Mod') < 0, '同版本模块不应进入可更新筛选：' + els.repoList.innerHTML.slice(0, 200));
     els.repoChips.dispatch('click', { target: { hasAttribute: k => k === 'data-flt', getAttribute: k => k === 'data-flt' ? 'upd' : null, parentNode: els.repoChips } });
     assert(els.repoList.innerHTML.indexOf('双频并联') >= 0, '再次点击可更新筛选应取消');
-    // 立即同步：强制调用 repo sync 0 并轻量轮询（mock 直接回 SYNC fresh）
-    const nsy = calls.length;
-    els.repoSyncBtn.click();
+    // 同版本不误报更新：gh 标签省略 (版本号) 后缀 / versionCode 相同（即使版本标签不同）
+    assert(els.repoList.innerHTML.indexOf('SameVer Mod') >= 0 && els.repoList.innerHTML.indexOf('SameCode Mod') >= 0, '同版本模块应正常显示');
+    assert(els.repoList.innerHTML.indexOf('可更新 → v2.2.3') < 0 && els.repoList.innerHTML.indexOf('可更新 → v2.0') < 0, '同版本模块不应显示可更新标签：' + els.repoList.innerHTML);
+    assert(/data-repo="same_ver_mod"[^>]*>重装<\/button>/.test(els.repoList.innerHTML) && /data-repo="same_code_mod"[^>]*>重装<\/button>/.test(els.repoList.innerHTML), '同版本已装模块按钮应为重装：' + els.repoList.innerHTML);
+    els.repoList.dispatch('click', { target: { getAttribute: k => k === 'data-repo' ? 'same_ver_mod' : null, parentNode: els.repoList } });
+    await wait(20);
+    assert(els.modal.hidden === false && els.mUpdate.textContent === '确认重装', '同版本确认框应为确认重装而非确认更新：' + els.mUpdate.textContent);
+    els.mLater.click();
+    // 刷新索引（合并按钮）：检查更新+刷新索引+完成后重载；后台异步执行，期间不锁列表
+    els.tabInstall.click(); els.instRepoTab.click(); // 回到安装页的模块仓库（此前脚本页停在更新页签）
+    await wait(80);
+    const listBeforeRefresh = calls.filter(c => c.indexOf("' repo list") >= 0).length;
+    const nr = calls.length;
+    els.repoRefresh.click();
+    assert(els.repoRefresh.disabled === true && els.repoRefresh.textContent === '刷新中…', '刷新中按钮应禁用并显示刷新中…：' + els.repoRefresh.textContent);
+    assert(els.repoList.innerHTML.indexOf('Tailscaled Next') >= 0 && els.repoList.innerHTML.indexOf('双频并联') >= 0, '刷新期间列表应保持可见可操作');
     await wait(40);
-    assert(calls.slice(nsy).some(c => c.indexOf("' repo sync 0") >= 0), '立即同步应强制调度 repo sync 0');
-    assert(els.repoSyncBtn.disabled === false && els.repoSyncBtn.textContent === '立即同步', '同步完成后恢复按钮');
+    assert(calls.slice(nr).some(c => c.indexOf("' repo refresh --sched") >= 0), '刷新索引应调度后台刷新：' + calls.slice(nr).join('|'));
+    assert(!calls.slice(nr).some(c => c.indexOf("' repo refresh'") >= 0 || c.indexOf("' repo sync 0") >= 0), '刷新索引不应阻塞调用同步刷新或重复调度同步：' + calls.slice(nr).join('|'));
+    assert(els.repoRefresh.disabled === true && els.repoRefresh.textContent === '刷新中…', '后台执行期间按钮保持刷新中…');
+    await wait(1900);
+    assert(calls.some(c => c.indexOf("' repo refresh status") >= 0), '应轮询 repo refresh status 判断完成：' + calls.slice(nr).join('|'));
+    assert(calls.filter(c => c.indexOf("' repo list") >= 0).length === listBeforeRefresh + 1, '刷新完成后应重载一次仓库列表：' + (calls.filter(c => c.indexOf("' repo list") >= 0).length - listBeforeRefresh));
+    assert(els.repoRefresh.disabled === false && els.repoRefresh.textContent === '刷新索引', '刷新完成后应恢复按钮：' + els.repoRefresh.textContent);
   }
   // 视图切换：列表 / 方格（按类型加载，点方格进入该类）
   {

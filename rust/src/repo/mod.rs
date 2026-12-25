@@ -246,7 +246,48 @@ pub(super) fn refresh_official_cache(paths: &Paths) -> Result<(), String> {
     Ok(())
 }
 
-pub fn cmd_repo_refresh(paths: &Paths) -> i32 {
+fn refresh_lock_dir(paths: &Paths) -> std::path::PathBuf {
+    std::path::PathBuf::from(format!("{}.refresh", paths.lock_dir.display()))
+}
+
+fn refresh_done_path(paths: &Paths) -> std::path::PathBuf {
+    std::path::PathBuf::from(format!("{}.refresh.done", paths.lock_dir.display()))
+}
+
+fn now_ms() -> u128 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0)
+}
+
+fn read_refresh_done(paths: &Paths) -> u128 {
+    read_text(&refresh_done_path(paths))
+        .trim()
+        .parse::<u128>()
+        .unwrap_or(0)
+}
+
+/// `mu repo refresh`：随包/自动索引的本地清单缓存强制刷新。
+/// - 无参数：保持既有同步语义（拉官方索引缓存 + 刷新全部动态源清单，失败返回非 0），
+///   供 CLI 与 `repo list` 缺缓存兜底使用；
+/// - `--sched`：WebUI 用调度入口——立即返回（`REFRESH running|scheduled base=<ms>`），
+///   实际刷新在分离后台进程执行，不阻塞界面；
+/// - `--run`：后台进程实际执行（独立锁 `<lock_dir>.refresh`）；内部并行两路：
+///   自动索引同步（官方缓存 + MMA/MMR，持 `sync` 锁，锁被占说明已有同步在跑则跳过）
+///   与本地动态源清单刷新（持 `warm` 锁与 `repo warm` 互斥）。完成后写完成时间戳；
+/// - `status`：输出 `REFRESH running=0|1 done=<ms>`，供 WebUI 轮询判断结束。
+pub fn cmd_repo_refresh(paths: &Paths, args: &[String]) -> i32 {
+    match args.first().map(String::as_str) {
+        Some("status") => {
+            let running = i32::from(crate::lock::is_held(&refresh_lock_dir(paths)));
+            println!("REFRESH running={} done={}", running, read_refresh_done(paths));
+            return 0;
+        }
+        Some("--sched") => return sched_refresh(paths),
+        Some("--run") => return run_refresh(paths),
+        _ => {}
+    }
     if let Err(e) = refresh_official_cache(paths) {
         eprintln!("{}", e);
         return 1;
@@ -255,11 +296,83 @@ pub fn cmd_repo_refresh(paths: &Paths) -> i32 {
     0
 }
 
+fn sched_refresh(paths: &Paths) -> i32 {
+    // base 在 spawn 前读取：子进程完成后重写 done 时间戳，WebUI 以 done 变化判定结束
+    let base = read_refresh_done(paths);
+    if crate::lock::is_held(&refresh_lock_dir(paths)) {
+        println!("REFRESH running base={}", base);
+        return 0;
+    }
+    let exe = match std::env::current_exe() {
+        Ok(e) => e,
+        Err(_) => return 1,
+    };
+    let mut cmd = Command::new(exe);
+    cmd.arg("repo").arg("refresh").arg("--run");
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    cmd.process_group(0);
+    match cmd.spawn() {
+        Ok(_) => {
+            // 短暂等待子进程拿到刷新锁，缩小 WebUI 轮询状态的启动竞态
+            for _ in 0..15 {
+                if crate::lock::is_held(&refresh_lock_dir(paths)) {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            println!("REFRESH scheduled base={}", base);
+            0
+        }
+        Err(_) => 1,
+    }
+}
+
+fn run_refresh(paths: &Paths) -> i32 {
+    let mut lock = crate::lock::Lock::new(refresh_lock_dir(paths));
+    if !lock.acquire(0) {
+        return 0;
+    }
+    // 两路并行：自动索引同步（官方缓存 + MMA/MMR 自动索引）与本地动态源清单刷新。
+    // 写文件互不重叠（索引/自动索引 vs 解析缓存），sync 锁与 warm 锁保证同一工作不重复并发。
+    let p_sync = paths.clone();
+    let h_sync = crate::util::spawn_small(move || {
+        let mut sl = crate::lock::Lock::new(autosync::sync_lock_dir(&p_sync));
+        if sl.acquire(0) {
+            let _ = autosync::sync_once(&p_sync);
+            sl.release();
+        }
+    });
+    let p_local = paths.clone();
+    let h_local = crate::util::spawn_small(move || {
+        let mut wl = crate::lock::Lock::new(warm_lock_dir(&p_local));
+        // 等待可能正在运行的预热结束（最多约 30 秒，每秒 10 次），再强制刷新一次
+        let mut got = false;
+        for _ in 0..300 {
+            if wl.acquire(0) {
+                got = true;
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        if got {
+            refresh_local_manifests(&p_local);
+            wl.release();
+        }
+    });
+    let _ = h_sync.join();
+    let _ = h_local.join();
+    let _ = fs::write(refresh_done_path(paths), format!("{}\n", now_ms()));
+    lock.release();
+    0
+}
+
 pub fn cmd_repo_list(paths: &Paths) -> i32 {
     let locals = load_local_index(paths);
     // 官方索引缓存缺失时先刷新；离线或损坏时若存在本地索引仍继续输出本地条目
     if !paths.repo_index.is_file() {
-        let _ = cmd_repo_refresh(paths);
+        let _ = cmd_repo_refresh(paths, &[]);
     }
     let official_raw: Option<String> = if paths.repo_index.is_file() {
         Some(read_text(&paths.repo_index))

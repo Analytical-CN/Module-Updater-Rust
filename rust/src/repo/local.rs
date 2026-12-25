@@ -325,6 +325,44 @@ pub(super) fn device_model() -> String {
     String::new()
 }
 
+/// gh Release 标签与索引静态版本是否属于同一版本：Release 标签通常省略 module.prop
+/// 版本串末尾的 `(版本号)` 说明（如静态 `v2.2.3 (7982)` ↔ 标签 `v2.2.3`）。
+/// 比较时循环去掉尾部括号说明、前导 `v/V` 并转小写；一致时静态 versionCode 可兜底为
+/// 列表目标版本号（避免 WebUI 在 versionCode 缺失时把同版本误判为可更新/降级）。
+pub(super) fn same_version_label(a: &str, b: &str) -> bool {
+    fn norm(s: &str) -> String {
+        let mut base = s.trim();
+        loop {
+            let t = base.trim_end();
+            if !t.ends_with(')') {
+                base = t;
+                break;
+            }
+            let Some(i) = t.rfind('(') else {
+                base = t;
+                break;
+            };
+            let head = t[..i].trim_end();
+            if head.is_empty() {
+                base = t;
+                break;
+            }
+            base = head;
+        }
+        let mut t = base.trim();
+        if t.len() > 1
+            && (t.starts_with('v') || t.starts_with('V'))
+            && t.as_bytes()[1].is_ascii_digit()
+        {
+            t = &t[1..];
+        }
+        t.to_lowercase()
+    }
+    let x = norm(a);
+    let y = norm(b);
+    !x.is_empty() && x == y
+}
+
 pub(super) fn push_local_row(
     out: &mut String,
     paths: &Paths,
@@ -347,7 +385,7 @@ pub(super) fn push_local_row(
             }
             if !m.code.is_empty() {
                 code = m.code.clone();
-            } else if is_gh && version != e.version {
+            } else if is_gh && !same_version_label(&version, &e.version) {
                 // gh= 只解析 Release 标签与 zip 地址，不下载资产；标签变化后旧 versionCode
                 // 不再可信，清空交给 WebUI 不做降级判定（静态列仅在标签一致时兜底）。
                 code.clear();
@@ -825,6 +863,19 @@ mod tests {
         let ids: Vec<&str> = out.iter().map(|e| e.id.as_str()).collect();
         assert_eq!(ids, vec!["mma_new", "mmr_new"]);
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn version_label_match_tolerates_build_suffix() {
+        assert!(same_version_label("v2.2.3 (7982)", "v2.2.3"));
+        assert!(same_version_label("v1.7.0 (172-9ce1894-release)", "V1.7.0"));
+        assert!(same_version_label(" v2.4.0 (875) ", "v2.4.0"));
+        assert!(same_version_label("ver2.0.0 (179)", "ver2.0.0"));
+        assert!(same_version_label("2.0.0", "v2.0.0"));
+        assert!(!same_version_label("v2.2.4", "v2.2.3 (7982)"));
+        assert!(!same_version_label("ver2.1.0", "ver2.0.0 (179)"));
+        assert!(!same_version_label("", "v1"));
+        assert!(!same_version_label("(875)", "875"));
     }
 }
 

@@ -10,8 +10,8 @@ cp "$WS/module.prop" "$T/root/module.prop"
 printf 'gh-proxy|https://gh-proxy.com/{URL}|3\ngh-proxy-org|https://gh-proxy.org/{URL}|3\n' > "$T/root/mirrors.conf"
 printf 'auto\n' > "$T/root/mirror.mode"
 cat > "$T/root/repo-indexes/no-updatejson-github.conf" <<'IDX'
-lkm_test|LKM 测试|ver2.0.0|179|gh=testowner/lkmrepo|Tester|无清单模块 A|2026-12-21
-zn_test|审计补丁|v1.2.0|18|gh=testowner/znrepo|Tester|无清单模块 B|2026-12-21
+lkm_test|LKM 测试|ver2.0.0 (179)|179|gh=testowner/lkmrepo|Tester|无清单模块 A|2026-12-21
+zn_test|审计补丁|v1.2.0 (18)|18|gh=testowner/znrepo|Tester|无清单模块 B|2026-12-21
 bad_gh|坏索引|1|1|gh=not-a-repo|X|应被忽略|2026-12-21
 IDX
 cat > "$T/lkm_release.json" <<'JSON'

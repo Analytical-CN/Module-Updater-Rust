@@ -182,7 +182,7 @@ fn run() -> i32 {
         "repo" => {
             let paths = ctx::Paths::detect();
             match args.first().map(String::as_str).unwrap_or("") {
-                "refresh" => repo::cmd_repo_refresh(&paths),
+                "refresh" => repo::cmd_repo_refresh(&paths, &args[1..]),
                 "list" => repo::cmd_repo_list(&paths),
                 "warm" => repo::cmd_repo_warm(&paths, &args[1..]),
                 "sync" => repo::cmd_repo_sync(&paths, &args[1..]),
@@ -208,7 +208,7 @@ fn run() -> i32 {
                     }
                 }
                 _ => {
-                    eprintln!("用法: repo refresh | list | warm [ttl] | sync [ttl|status] | token [set <token>|clear] | install <id>");
+                    eprintln!("用法: repo refresh [--sched|--run|status] | list | warm [ttl] | sync [ttl|status] | token [set <token>|clear] | install <id>");
                     1
                 }
             }

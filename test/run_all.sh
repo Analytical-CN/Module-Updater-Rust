@@ -46,6 +46,7 @@ TESTS=(
   repo_cache_test.sh
   repo_warm_test.sh
   repo_sync_test.sh
+  repo_refresh_test.sh
   repo_variant_test.sh
   no_downgrade_test.sh
   stale_stage_test.sh

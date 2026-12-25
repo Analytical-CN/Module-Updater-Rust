@@ -551,7 +551,7 @@
       <span class="self-badge idle" id="selfBadge" role="status" aria-live="polite">未检测</span>
     </div>
     <div class="head-meta">
-      <span class="hm-item"><span class="hm-k">版本</span><b class="hm-v" id="headVer">beta3001</b><span class="hm-code" id="headCode">(1002)</span></span>
+      <span class="hm-item"><span class="hm-k">版本</span><b class="hm-v" id="headVer">beta3002</b><span class="hm-code" id="headCode">(1002)</span></span>
       <span class="hm-sep" aria-hidden="true"></span>
       <span class="hm-item"><span class="hm-k">作者</span><b class="hm-v">Analytical_CN</b></span>
     </div>
@@ -629,7 +629,6 @@
         </div>
         <div class="row" style="margin-top:2px">
           <span class="hint" id="repoMeta" style="margin:0;flex:1">模块仓库索引 · 尚未加载</span>
-          <button type="button" class="btn ghost small" id="repoSyncBtn">立即同步</button>
           <button type="button" class="btn ghost small" id="repoRefresh">刷新索引</button>
         </div>
         <div class="repo-viewbar">
@@ -775,7 +774,7 @@
       <div class="about-hero">
         <div class="about-logo"><img src="img/lsp_icon.png" alt="Module Updater LSPosed 模块图标" loading="lazy" decoding="async"></div>
         <div class="about-title">Module Updater</div>
-        <div class="about-ver">beta3001 · Analytical_CN</div>
+        <div class="about-ver">beta3002 · Analytical_CN</div>
         <div class="about-tag">KernelSU 模块中心 · 更新 / 安装 / 扫描 / 镜像 / Hook</div>
       </div>
       <div class="about-group">
@@ -1987,7 +1986,7 @@ var instLocalTabEl=q('instLocalTab'), instRepoTabEl=q('instRepoTab'), instLocalE
 var scanBtnEl=q('scanBtn'), cancelScanEl=q('cancelScan'), scanModeEl=q('scanMode'), scanModeDefaultEl=q('scanModeDefault'), scanModeQuickEl=q('scanModeQuick'), scanModeFullEl=q('scanModeFull'), scanProgEl=q('scanProgress');
 var moveSelEl=q('moveSel'), deleteSelEl=q('deleteSel');
 var zipSearchEl=q('zipSearch'), zipSelectAllEl=q('zipSelectAll'), zipListEl=q('zipList'), zipScanFootEl=q('zipScanFoot'), zipScanFootTextEl=q('zipScanFootText'), instBarEl=q('instBar'), instInfoEl=q('instInfo'), installSelEl=q('installSel'), zipDoneEl=q('zipDone');
-var repoSearchEl=q('repoSearch'), repoSearchBtnEl=q('repoSearchBtn'), repoMetaEl=q('repoMeta'), repoRefreshEl=q('repoRefresh'), repoSyncBtnEl=q('repoSyncBtn'), repoListEl=q('repoList'), repoDoneEl=q('repoDone'), repoChipsEl=q('repoChips'), repoViewListEl=q('repoViewList'), repoViewGridEl=q('repoViewGrid');
+var repoSearchEl=q('repoSearch'), repoSearchBtnEl=q('repoSearchBtn'), repoMetaEl=q('repoMeta'), repoRefreshEl=q('repoRefresh'), repoListEl=q('repoList'), repoDoneEl=q('repoDone'), repoChipsEl=q('repoChips'), repoViewListEl=q('repoViewList'), repoViewGridEl=q('repoViewGrid');
 var ghTokenInputEl=q('ghTokenInput'), ghTokenSaveEl=q('ghTokenSave'), ghTokenClearEl=q('ghTokenClear'), ghTokenMsgEl=q('ghTokenMsg');
 var mirrorTestEl=q('mirrorTest'), mirrorTestInfoEl=q('mirrorTestInfo'), mirrorResultsEl=q('mirrorResults'), customMirrorEl=q('customMirror');
 var mirrorConfEl=q('mirrorConf'), mirrorSaveConfEl=q('mirrorSaveConf'), mirrorResetConfEl=q('mirrorResetConf'), mirrorMsgEl=q('mirrorMsg');
@@ -2113,7 +2112,22 @@ function validMirrorMode(v){ return v==='auto' || v==='direct' || mirrorsArr.som
 function safeId(s){ return /^[A-Za-z0-9._-]{1,64}$/.test(String(s||'')) && String(s).indexOf('..')<0; }
 function b64utf8(str){ return btoa(unescape(encodeURIComponent(String(str)))); }
 /* 目标版本号严格低于当前已装版本号时视为降级（仅用于手动确认提示，自动链路另行拦截） */
-function isDowngradeCode(tcode, icode, tver, iver){ var t=n(tcode), c=n(icode); if(!(t>0 && c>0 && t<c)) return false; /* 上游 manifest 与 module.prop 版本号口径偶尔不同（如 v19 的 190000/190001），同版本字符串不算降级 */ if(tver && iver && String(tver)===String(iver)) return false; return true; }
+/* 版本标签比较：忽略尾部的构建/版本号说明（如 v2.2.3 (7982) 的 (7982)）、前导 v 与大小写。
+ * versionCode 缺失（gh Release 缓存无 code）或口径不同时兜底用：gh 标签 v2.2.3 与已装
+ * module.prop 的完整版本串 v2.2.3 (7982) 属同一版本，不能误判为可更新或降级。 */
+function verLabelBase(s){
+  s=String(s||'').trim();
+  var prev;
+  do{ prev=s; s=s.replace(/\s*\([^()]*\)\s*$/,'').trim(); }while(s && s!==prev);
+  return s.toLowerCase().replace(/^v(?=\d)/,'');
+}
+function sameVersionLabel(a,b){
+  if(!a || !b) return false;
+  if(String(a)===String(b)) return true;
+  var x=verLabelBase(a), y=verLabelBase(b);
+  return !!x && x===y;
+}
+function isDowngradeCode(tcode, icode, tver, iver){ var t=n(tcode), c=n(icode); if(!(t>0 && c>0 && t<c)) return false; /* 上游 manifest 与 module.prop 版本号口径偶尔不同（如 v19 的 190000/190001），同版本标签不算降级 */ if(tver && iver && sameVersionLabel(tver, iver)) return false; return true; }
 
 function setTab(name){
   curTab=name;
@@ -2142,9 +2156,9 @@ function setInstSub(local){
   if(local){
     if(!Z_SCANNED){ Z_SCANNED=true; startScan(scanSelectedTiers()); }
   } else {
-    if(!R_REPO_STARTED){ R_REPO_STARTED=true; loadRepo(false); }
+    if(!R_REPO_STARTED){ R_REPO_STARTED=true; loadRepo(); }
     // 再次进入仓库页时刷新列表，反映外部删除/安装 modules_update 后的真实已装/待重启状态
-    else if(R.loaded && !R.loading && !R.busy){ loadRepo(false); }
+    else if(R.loaded && !R.loading && !R.busy){ loadRepo(); }
   }
 }
 if(instLocalTabEl&&instLocalTabEl.addEventListener) instLocalTabEl.addEventListener('click', function(){ setInstSub(true); });
@@ -2604,12 +2618,11 @@ function repoSourceCounts(list){
   return {loc:loc, off:off};
 }
 function updateRepoMeta(){
-  if(repoRefreshEl){ repoRefreshEl.disabled=!!R.loading; setText(repoRefreshEl, R.loading ? (R.loaded?'刷新中…':'加载中…') : '刷新索引'); }
+  if(repoRefreshEl){ repoRefreshEl.disabled=!!R.loading||repoRefreshing; setText(repoRefreshEl, repoRefreshing?'刷新中…':(R.loading?(R.loaded?'读取中…':'加载中…'):'刷新索引')); }
   if(repoSearchBtnEl) repoSearchBtnEl.disabled=!!R.loading;
-  if(repoSyncBtnEl){ repoSyncBtnEl.disabled=!!R.loading||repoSyncRunning; setText(repoSyncBtnEl, repoSyncRunning?'同步中…':'立即同步'); }
   if(!repoMetaEl) return;
   if(R.loading){
-    setHTML(repoMetaEl, '<span class="spin" aria-hidden="true"></span> '+(R.loaded?'正在刷新索引（本地索引即时生效）…':'正在读取仓库索引…'));
+    setHTML(repoMetaEl, '<span class="spin" aria-hidden="true"></span> '+(R.loaded?'正在读取仓库索引（本地索引即时生效）…':'正在读取仓库索引…'));
     return;
   }
   if(R.loaded){
@@ -2623,12 +2636,14 @@ function updateRepoMeta(){
       }
       if(R.sync.running) extra+=' · 同步中…';
     }
+    if(repoRefreshing) extra+=' · 正在刷新索引…';
     setText(repoMetaEl, '索引 '+R.list.length+' 个模块'+(c.loc?('（官方 '+c.off+' · 本地 '+c.loc+'）'):'')+' · 已缓存'+extra);
     return;
   }
   setText(repoMetaEl, '模块仓库索引 · 尚未加载');
 }
-var repoWarmAsked=false, repoWarmTimer=null, repoSyncTimer=null, repoSyncPolls=0, repoSyncRunning=false, repoSyncManual=false;
+var repoWarmAsked=false, repoWarmTimer=null, repoSyncTimer=null, repoSyncPolls=0, repoSyncRunning=false;
+var repoRefreshing=false, repoRefreshTimer=null, repoRefreshBase='', repoRefreshPolls=0, repoRefreshSeen=false;
 function fmtSyncTime(sec){
   var d=new Date(sec*1000);
   function p(x){ return x<10?'0'+x:''+x; }
@@ -2663,58 +2678,98 @@ function warmLocalIndex(){
   }, 6000);
 }
 /* 自动索引同步（KSU 官方清单 + MMA 社区库；配置 Token 时含 MMR 旧官方库）：
- * 后台分离进程执行，不阻塞列表首屏；调度/运行中每 3 秒轻量确认一次，
- * 完成（SYNC fresh）后静默重载列表并刷新状态文案。 */
+ * 进入仓库页自动「立刻同步」（repo sync 0，忽略 12 小时新鲜期，后台分离进程执行，不阻塞首屏）；
+ * 之后每 2.5 秒用 repo sync status 轻量确认一次，结束（running=0）后静默重载列表与状态文案。 */
 function setSyncRunning(on){
   repoSyncRunning=!!on;
   if(R.sync) R.sync.running=!!on;
   updateRepoMeta();
 }
 function finishRepoSync(){
-  repoSyncPolls=0; repoSyncManual=false; setSyncRunning(false);
+  repoSyncPolls=0; setSyncRunning(false);
   refreshSyncStatus();
 }
 function startAutoIndexSync(){
-  exec("'"+MU+"' repo sync 43200", function(r){
+  exec("'"+MU+"' repo sync 0", function(r){
     if(r.errno!==0) return;
     var o=String(r.stdout||'');
     if(o.indexOf('SYNC scheduled')<0 && o.indexOf('SYNC running')<0) return;
-    repoSyncManual=false; repoSyncPolls=0; setSyncRunning(true);
+    repoSyncPolls=0; setSyncRunning(true);
     if(R.sync) R.sync.running=true;
     scheduleRepoSyncPoll();
   }, 6000);
 }
 function scheduleRepoSyncPoll(){
   if(repoSyncTimer) clearTimeout(repoSyncTimer);
-  if(repoSyncPolls>=30){ finishRepoSync(); return; }
+  if(repoSyncPolls>=40){ finishRepoSync(); return; }
   repoSyncTimer=setTimeout(function(){
     repoSyncTimer=null; repoSyncPolls++;
     if(curTab!=='install' || !instRepoEl || instRepoEl.hidden){
-      repoSyncPolls=0; setSyncRunning(false); repoSyncManual=false;
+      repoSyncPolls=0; setSyncRunning(false);
       return;
     }
-    exec("'"+MU+"' repo sync 43200", function(r){
-      if(r.errno===0 && String(r.stdout||'').indexOf('SYNC fresh')>=0){
-        finishRepoSync();
-        if(!R.loading && !R.busy) silentRepoReload();
-        return;
-      }
-      scheduleRepoSyncPoll();
-    }, 6000);
-  }, 3000);
+    exec("'"+MU+"' repo sync status", function(r){
+      if(r.errno!==0){ scheduleRepoSyncPoll(); return; }
+      var m=String(r.stdout||'').match(/SYNC\s+fetched=(\d+)\s+count=(\d+)\s+mmr=(\d+)\s+mmr_err=(\d+)\s+running=(\d+)/);
+      if(!m){ scheduleRepoSyncPoll(); return; }
+      var st={fetched:n(m[1]), count:n(m[2]), mmr:n(m[3]), mmrErr:n(m[4]), running:!!n(m[5])};
+      R.sync=st; updateRepoMeta();
+      if(st.running){ scheduleRepoSyncPoll(); return; }
+      finishRepoSync();
+      if(!R.loading && !R.busy) silentRepoReload();
+    }, 4000);
+  }, repoSyncPolls===0 ? 1600 : 2500);
 }
-if(repoSyncBtnEl&&repoSyncBtnEl.addEventListener) repoSyncBtnEl.addEventListener('click', function(){
-  if(repoSyncRunning) return;
-  if(R.loading||R.busy){ toast('仓库列表加载中，请稍候', true); return; }
-  if(repoSyncTimer){ clearTimeout(repoSyncTimer); repoSyncTimer=null; }
-  repoSyncManual=true; repoSyncPolls=0; setSyncRunning(true);
-  if(R.sync) R.sync.running=true;
-  exec("'"+MU+"' repo sync 0", function(r){
-    if(r.errno!==0){ setSyncRunning(false); toast('同步启动失败', true); return; }
-    if(String(r.stdout||'').indexOf('SYNC fresh')>=0){ finishRepoSync(); return; }
-    scheduleRepoSyncPoll();
+/* ---- 合并后的「刷新索引」：检查索引更新 + 刷新索引 + 完成后重载列表。
+ * 后台分离进程执行（自动索引同步与本地清单刷新并行推进），WebUI 立即返回、不锁列表不卡界面；
+ * 每 1.5 秒查询 repo refresh status，done 时间戳推进（或 running 1→0）后静默重载列表一次。
+ * 若自动同步正在跑，脚本侧会跳过重复同步，只补刷新本地清单，两者互不重复拉取。 ---- */
+function setRepoRefreshing(on){
+  repoRefreshing=!!on;
+  if(!on && repoRefreshTimer){
+    clearTimeout(repoRefreshTimer); repoRefreshTimer=null;
+  }
+  updateRepoMeta();
+}
+function finishRepoRefresh(){
+  var was=repoRefreshing;
+  setRepoRefreshing(false);
+  if(was && !R.loading && !R.busy) silentRepoReload();
+}
+function scheduleRepoRefreshPoll(){
+  if(repoRefreshTimer) clearTimeout(repoRefreshTimer);
+  if(repoRefreshPolls>=60){ finishRepoRefresh(); return; }
+  repoRefreshTimer=setTimeout(function(){
+    repoRefreshTimer=null; repoRefreshPolls++;
+    if(curTab!=='install' || !instRepoEl || instRepoEl.hidden){ setRepoRefreshing(false); return; }
+    exec("'"+MU+"' repo refresh status", function(r){
+      if(r.errno!==0){ scheduleRepoRefreshPoll(); return; }
+      var m=String(r.stdout||'').match(/REFRESH\s+running=(\d+)\s+done=(\d+)/);
+      if(!m){ scheduleRepoRefreshPoll(); return; }
+      var running=!!n(m[1]), done=m[2];
+      if(running){ repoRefreshSeen=true; scheduleRepoRefreshPoll(); return; }
+      // 结束：完成时间戳推进，或观察到 running→0，或前 3 次仍未见到运行（启动失败/极速结束兜底）
+      if(done!==repoRefreshBase || repoRefreshSeen || repoRefreshPolls>=3){ finishRepoRefresh(); return; }
+      scheduleRepoRefreshPoll();
+    }, 4000);
+  }, 1500);
+}
+function refreshAllIndex(){
+  if(repoRefreshing) return;
+  if(R.loading||R.busy){ toast('仓库列表处理中，请稍候', true); return; }
+  repoRefreshSeen=false; repoRefreshPolls=0; repoRefreshBase='0';
+  setRepoRefreshing(true);
+  exec("'"+MU+"' repo refresh --sched", function(r){
+    if(r.errno!==0){ finishRepoRefresh(); toast('索引刷新启动失败', true); return; }
+    var m=String(r.stdout||'').match(/REFRESH\s+(scheduled|running|fresh)(?:\s+base=(\d+))?/);
+    if(!m){ finishRepoRefresh(); toast('索引刷新启动失败', true); return; }
+    repoRefreshBase=m[2]||'0';
+    if(m[1]==='fresh'){ finishRepoRefresh(); return; }
+    if(m[1]==='running') repoRefreshSeen=true;
+    repoRefreshPolls=0;
+    scheduleRepoRefreshPoll();
   }, 6000);
-});
+}
 function silentRepoReload(){
   if(R.loading||R.busy) return;
   exec("'"+MU+"' repo list", function(r){
@@ -2722,28 +2777,22 @@ function silentRepoReload(){
     applyRepoListOut(r.stdout||'');
   }, 20000);
 }
-function loadRepo(refresh){
+/* 读取仓库列表（列表加载本身只读本地索引与缓存，毫秒级）；
+ * 官方/本地索引刷新统一走「刷新索引」按钮的后台调度，不再在此同步阻塞。 */
+function loadRepo(){
   if(R.loading||R.busy) return;
   R.loading=true;
   if(repoListEl) repoListEl.setAttribute('aria-busy','true');
   if(!R.loaded) renderRepoList();
   updateRepoMeta(); syncTabBusy();
-  function fetchList(){
-    exec("'"+MU+"' repo list", function(r){
-      R.loading=false;
-      syncTabBusy();
-      if(repoListEl) repoListEl.setAttribute('aria-busy','false');
-      if(r.errno!==0){ toast('仓库索引读取失败',true); if(repoMetaEl) setText(repoMetaEl, '索引读取失败：'+(r.stderr||('返回 '+r.errno)).slice(0,80)); R.loaded=false; updateRepoMeta(); renderRepoList(); return; }
-      applyRepoListOut(r.stdout||'');
-      warmLocalIndex();
-    }, 20000);
-  }
-  if(refresh){
-    exec("'"+MU+"' repo refresh", function(r){
-      if(r.errno!==0) toast('索引刷新失败，使用缓存', true);
-      fetchList();
-    }, 20000);
-  } else fetchList();
+  exec("'"+MU+"' repo list", function(r){
+    R.loading=false;
+    syncTabBusy();
+    if(repoListEl) repoListEl.setAttribute('aria-busy','false');
+    if(r.errno!==0){ toast('仓库索引读取失败',true); if(repoMetaEl) setText(repoMetaEl, '索引读取失败：'+(r.stderr||('返回 '+r.errno)).slice(0,80)); R.loaded=false; updateRepoMeta(); renderRepoList(); return; }
+    applyRepoListOut(r.stdout||'');
+    warmLocalIndex();
+  }, 20000);
 }
 /* 已装 / 可更新判定（仓库列表与筛选共用）：
  * - 已装：有已装版本或 versionCode，或存在待重启版本；
@@ -2754,7 +2803,7 @@ function repoHasUpdate(m){
   if(!m || !m.instV) return false;
   var t=n(m.tcode), c=n(m.instC);
   if(t>0 && c>0) return t>c;
-  if(!m.ver || String(m.ver)===String(m.instV)) return false;
+  if(!m.ver || sameVersionLabel(m.ver, m.instV)) return false;
   return !isDowngradeCode(m.tcode, m.instC, m.ver, m.instV);
 }
 /* 已装 / 可更新筛选（列表与方格共用） */
@@ -2851,7 +2900,7 @@ function repoRowHtml(m){
   /* 本地索引条目来源由用户自维护：只要该 id 已安装就显示重装（版本号与索引不一致也算已安装）；
    * 可更新（目标版本更高）时单独标「可更新」并把按钮显示为「更新」；
    * 官方索引保持原语义：同版本显示重装，版本不同显示安装 */
-  var same=(m.instV&&String(m.instV)===String(m.ver)) || (isLocal && !!(m.instV||m.instC||m.stagedV));
+  var same=(m.instV&&sameVersionLabel(m.instV,m.ver)) || (isLocal && !!(m.instV||m.instC||m.stagedV));
   var tags='';
   if(upd && !m.stagedV) tags+='<span class="tag upd">可更新 → '+esc(m.ver||m.tcode)+'</span> ';
   tags+=isLocal?('<span class="tag">'+(isOwn?'本模块':'本地索引')+'</span> '):(m.meta?'<span class="tag">元模块</span> ':'');
@@ -2873,7 +2922,7 @@ function repoCardHtml(m){
   var isLocal=(m.src==='local'), isOwn=(m.id===SELF_ID && isLocal);
   var srcAttr=isLocal?'local':'official';
   var upd=repoHasUpdate(m);
-  var same=(m.instV&&String(m.instV)===String(m.ver)) || (isLocal && !!(m.instV||m.instC||m.stagedV));
+  var same=(m.instV&&sameVersionLabel(m.instV,m.ver)) || (isLocal && !!(m.instV||m.instC||m.stagedV));
   var topTag='';
   if(upd && !m.stagedV) topTag='<span class="tag upd">可更新 → '+esc(m.ver||m.tcode)+'</span>';
   else if(m.stagedV) topTag='<span class="tag staged">待重启</span>';
@@ -3106,9 +3155,9 @@ if(repoSearchEl&&repoSearchEl.addEventListener){
   repoSearchEl.addEventListener('keydown', function(e){ if(e.key==='Enter'){ clearTimeout(rfTimer); R.filter=repoSearchEl.value||''; renderRepoList(); } });
 }
 if(repoSearchBtnEl&&repoSearchBtnEl.addEventListener) repoSearchBtnEl.addEventListener('click', function(){
-  R.filter=(repoSearchEl&&repoSearchEl.value)||''; if(!R.loaded&&!R.loading) loadRepo(false); else renderRepoList();
+  R.filter=(repoSearchEl&&repoSearchEl.value)||''; if(!R.loaded&&!R.loading) loadRepo(); else renderRepoList();
 });
-if(repoRefreshEl&&repoRefreshEl.addEventListener) repoRefreshEl.addEventListener('click', function(){ loadRepo(true); });
+if(repoRefreshEl&&repoRefreshEl.addEventListener) repoRefreshEl.addEventListener('click', function(){ refreshAllIndex(); });
 
 /* ---------- 设置 / 通用弹窗 ---------- */
 function openConfirm(title, bodyHtml, okLabel, cb){
@@ -3276,7 +3325,7 @@ if(typeof document.addEventListener==='function'){
     if(document.hidden) return;
     if(busy||Z.scanning||Z.installing||Z.moving||Z.deleting||R.busy) return;
     loadStatus();
-    if(curTab==='install' && instRepoEl && !instRepoEl.hidden) loadRepo(false);
+    if(curTab==='install' && instRepoEl && !instRepoEl.hidden) loadRepo();
   });
 }
 
