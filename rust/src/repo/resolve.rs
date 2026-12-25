@@ -71,10 +71,10 @@ pub(super) fn fetch_manifest_url(paths: &Paths, url: &str) -> Option<(String, St
 }
 
 pub(super) struct GhRelease {
-    tag: String,
-    zip: String,
-    published: String,
-    mirror: String,
+    pub(super) tag: String,
+    pub(super) zip: String,
+    pub(super) published: String,
+    pub(super) mirror: String,
 }
 
 /// 解析 GitHub `releases/latest` JSON：取 tag、发布时间，并在 zip 资产中选最合适的
@@ -174,6 +174,89 @@ pub(super) fn fetch_gh_release(paths: &Paths, repo: &str) -> Option<ManifestMeta
         zip: rel.zip,
         fetched: now_secs(),
         mirror: rel.mirror,
+    })
+}
+
+/// 单请求文本抓取（批量刷新用）：按 `(模板, 镜像ID)` 顺序逐个单 curl（每次至多 1 个 curl 子进程），
+/// 首个有效响应即返回；某模板明确 404 表示文件缺失，立即终止不再浪费后续请求。
+/// 非 GitHub 地址固定直连。返回 `(响应文本, 生效镜像ID)`。
+fn fetch_text_via(
+    paths: &Paths,
+    url: &str,
+    templates: &[(String, String)],
+    timeout_max: i64,
+    scratch: &Path,
+    validate: &dyn Fn(&str) -> bool,
+) -> Option<(String, String)> {
+    let list: Vec<(String, String)> = if crate::mirrors::is_github(url) {
+        templates.to_vec()
+    } else {
+        vec![("{URL}".to_string(), "direct".to_string())]
+    };
+    let v = |h: &crate::probe::Hit| validate(&String::from_utf8_lossy(&h.body));
+    for (tpl, mirror) in list {
+        let ent = format!("{}|{}|3", mirror, tpl);
+        let entries = [ent];
+        let hits = crate::probe::probe(
+            &paths.curl,
+            &crate::probe::Spec {
+                url,
+                method: crate::probe::Method::Get,
+                entries: &entries,
+                timeout_min: 1,
+                timeout_max,
+                stop: crate::probe::Stop::FirstValid { settle_ms: 0 },
+                capture_body: true,
+                direct_fallback: false,
+                scratch: Some(scratch),
+                validate: &v,
+            },
+        );
+        if let Some(h) = crate::probe::fastest_valid(&hits) {
+            return Some((
+                String::from_utf8_lossy(&h.body).into_owned(),
+                h.mirror_id.clone(),
+            ));
+        }
+        if hits.iter().any(|h| h.http_code == "404") {
+            return None;
+        }
+    }
+    None
+}
+
+/// 批量刷新专用：复用已选定的最快镜像模板抓 `update.json`（失败才顺序回退其余模板）。
+pub(super) fn fetch_manifest_via(
+    paths: &Paths,
+    url: &str,
+    templates: &[(String, String)],
+    scratch: &Path,
+) -> Option<(String, String, String, String)> {
+    let (text, mirror) = fetch_text_via(paths, url, templates, 4, scratch, &|t| {
+        parse_manifest_json(t).is_some()
+    })?;
+    let (ver, code, zip) = parse_manifest_json(&text)?;
+    Some((ver, code, zip, mirror))
+}
+
+/// 批量刷新专用：复用已选定的最快镜像模板抓 GitHub `releases/latest`。
+pub(super) fn fetch_gh_release_via(
+    paths: &Paths,
+    repo: &str,
+    templates: &[(String, String)],
+    scratch: &Path,
+) -> Option<ManifestMeta> {
+    let url = format!("https://api.github.com/repos/{}/releases/latest", repo);
+    let (text, mirror) = fetch_text_via(paths, &url, templates, 4, scratch, &|t| {
+        parse_gh_release(t).is_some()
+    })?;
+    let r = parse_gh_release(&text)?;
+    Some(ManifestMeta {
+        ver: r.tag,
+        code: String::new(),
+        zip: r.zip,
+        fetched: now_secs(),
+        mirror,
     })
 }
 

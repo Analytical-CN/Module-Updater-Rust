@@ -64,6 +64,20 @@ impl Lock {
     }
 }
 
+/// 只读判断锁目录当前是否被有效持有（不创建、不清理、不等待）。
+pub fn is_held(dir: &std::path::Path) -> bool {
+    if !dir.is_dir() {
+        return false;
+    }
+    let owner = read_text(&dir.join("owner"));
+    let owner = owner.trim();
+    let (pid_s, ts_s) = match owner.find(' ') {
+        Some(i) => (&owner[..i], owner[i + 1..].trim()),
+        None => (owner, ""),
+    };
+    !stale(digits_or_zero(pid_s), digits_or_zero(ts_s), now_secs())
+}
+
 /// 陈旧判定：对应 `! kill -0 pid || (ts>0 && now>0 && now-ts>900)`。
 /// pid=0 时 `kill -0 0` 作用于自身进程组恒成功，按存活处理。
 fn stale(pid: i64, ts: i64, now: i64) -> bool {

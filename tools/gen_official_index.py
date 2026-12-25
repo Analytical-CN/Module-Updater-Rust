@@ -48,6 +48,34 @@ MMR_ORG = "Magisk-Modules-Repo"
 MMA_ORG = "Magisk-Modules-Alt-Repo"
 MMA_MANIFEST = f"https://raw.githubusercontent.com/{MMA_ORG}/json/main/modules.json"
 
+# MMR 旧官方库模块的中文精炼简介（手写，重跑脚本优先使用；缺失则回退上游仓库描述）
+MMR_SUMMARY = {
+    "BluetoothLibraryPatcher": "三星专用蓝牙修复：修补蓝牙库，解决重启或开关飞行模式后配对丢失（仅三星系 ROM）",
+    "Detach": "把指定应用从 Google Play 待更新列表与自动更新中隐藏（按说明用 /sdcard/Detach.txt 配置）",
+    "GoogleDialerFramework": "安装 Google 电话框架依赖，让任意 ROM 可从 Play 安装并使用 Google 电话（不含应用本体）",
+    "HideNavBar": "Android 10–13 手势与沉浸微调：隐藏导航栏/手势条，安装时按音量键选择配置",
+    "IPControl": "充电自动化：电量到上限断电、回落到下限复充，并可按条件切换充电方式（纯 C++ 实现）",
+    "MagiskHidePropsConf": "交互式修改系统属性：伪装机型指纹、替换敏感 prop 等，已停止维护",
+    "NfcScreenOff": "息屏时照常读取 NFC 标签并关闭刷卡提示音，只修补 NFC 服务",
+    "active_edge_system_mod": "Pixel 侧边挤压（Active Edge）功能模块，用于启用并定制挤压手势",
+    "adb-ndk": "把静态 arm/arm64 的 adb、fastboot 装回 /system/xbin，供终端直接使用",
+    "adreno-630-gpu-driver": "Adreno 630 专用 GPU 驱动升级：旧驱动机型可刷入 Android 10+ v415 / Android 9 v331",
+    "adreno-dev": "Adreno 预览 GPU 驱动安装器：把高通开发者驱动包系统化安装，面向 Nexus 等旧设备",
+    "ainur_silmaril": "AINUR 高保真音频增强：跨高通/联发科/谷歌平台的调音与音效方案（SILMARIL）",
+    "benchkit": "AArch64 开发者性能基准与剖析工具集，覆盖内核与用户态测试，便于数据驱动调优",
+    "callrecorder-skvalex": "为 SKVALEX 通话录音提供系统支持；仅配套应用 3.7.4（模块 v61）及以前，已停更",
+    "magisk-drm-disabler": "禁用系统 DRM 服务（全关/轻度模式可选）；部分 ROM 上可能引发兼容问题",
+    "motoclockwidget": "以系统less 方式安装摩托罗拉时钟小部件（Moto Clock Widget），仅适配旧版 Android",
+    "mtd-ndk": "安装静态 arm/arm64 的 mtd-utils（flash_erase/nanddump/nandwrite 等）到 /system/xbin",
+    "nano-ndk": "安装静态 arm/arm64 的 nano 编辑器与 terminfo，终端内可直接编辑文件",
+    "nexusmedia": "把当前 ROM 的铃声、通知音与开机动画替换为 Nexus 系列媒体（Nexus 5/5X/6/6P/7/9）",
+    "riru_lsposed": "基于 Riru 的旧版 LSPosed 框架，以 ART hook 加载 Xposed 模块；已被 Zygisk 版取代",
+    "twrp-keep": "A/B 机型 OTA 后保留 TWRP 的脚本（不是文件模块）：每次 OTA 后、Magisk 安装到非活动槽前刷入",
+    "wifi-bonding": "为高通机型开启 2.4G/5G 40MHz 信道绑定，改 WCNSS 配置以提升 WiFi 带宽",
+    "xmlpak": "让 Play 商店可下载安装多厂商系统应用与附加组件（HTC/索尼/三星/谷歌等），兼容性不保证",
+    "zipsigner": "安装 zipsigner.jar 与静态 arm/arm64 的 zip/zipalign，供终端为刷机包签名与对齐",
+}
+
 # 生成前先看一眼这些 id 是否命中现有索引（示例/演示模块没有收录价值）
 KSU_EXCLUDE_IDS = {"example_module_demo", "example_closed_module_demo"}
 
@@ -215,7 +243,8 @@ def gen_mmr(out: pathlib.Path, token: str) -> int:
             rows.append({
                 "id": rid, "name": rname, "ver": clean(tag), "code": "",
                 "src": f"gh={MMR_ORG}/{name}", "authors": "Magisk-Modules-Repo",
-                "summary": clean(f"Magisk 官方旧仓库模块（上游多已停更，安装前注意兼容性）：{desc or '见仓库主页'}"),
+                "summary": clean(MMR_SUMMARY.get(rid)
+                                 or f"Magisk 官方旧仓库模块（上游多已停更，安装前注意兼容性）：{desc or '见仓库主页'}"),
                 "updated": (published or "")[:10], "meta": "", "zip_url": zip_url,
             })
 

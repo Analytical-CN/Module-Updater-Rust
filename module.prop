@@ -1,7 +1,7 @@
 id=adaptive_module_hub
 name=Module Updater
-version=beta2001
-versionCode=2001
+version=beta3001
+versionCode=3001
 author=Analytical_CN
-description=模块中心：检查更新、官方仓库安装、本地扫描安装与 README 查看、多镜像加速、四段式自动更新（关闭/仅检查/弹窗询问/自动安装）、LSPosed Hook；空闲零占用，支持热安装。
+description=KernelSU 模块更新与安装中心：检查并自动更新、安装仓库与本地模块包、多镜像加速；单一 Rust 程序，空闲零常驻。
 updateJson=https://raw.githubusercontent.com/Analytical-CN/Module-Updater-Rust/main/update.json

@@ -7,12 +7,14 @@
 //! - `official`：官方索引抓取校验与单次 curl；
 //! - `install`：仓库安装任务。
 
+mod autosync;
 mod install;
 mod json;
 mod local;
 mod official;
 mod resolve;
 
+pub use autosync::{cmd_repo_sync, cmd_repo_token};
 pub use install::cmd_repo_install;
 pub use resolve::resolve_zip;
 
@@ -220,28 +222,35 @@ pub fn cleanup_stale_cache(paths: &Paths) {
     }
 }
 
-pub fn cmd_repo_refresh(paths: &Paths) -> i32 {
+/// 拉取并校验官方索引清单写入缓存（不刷新本地清单缓存）；供 `repo refresh` /
+/// `repo sync` / 首次 `repo list` 复用。
+pub(super) fn refresh_official_cache(paths: &Paths) -> Result<(), String> {
     let tmp = format!("{}.tmp", paths.repo_index.display());
     if let Err(e) = curl_get(&paths.curl, INDEX_URL, Path::new(&tmp), 20, 8 * 1024 * 1024) {
         let _ = fs::remove_file(&tmp);
-        eprintln!("索引刷新失败：{}", e);
-        return 1;
+        return Err(format!("索引刷新失败：{}", e));
     }
     let text = read_text(Path::new(&tmp));
     if let Err(e) = validate_index(&text) {
         let _ = fs::remove_file(&tmp);
-        eprintln!("索引校验失败：{}", e);
-        return 1;
+        return Err(format!("索引校验失败：{}", e));
     }
     if fs::rename(&tmp, &paths.repo_index).is_err() {
         let _ = fs::remove_file(&tmp);
-        eprintln!("索引写入失败");
-        return 1;
+        return Err("索引写入失败".into());
     }
     let _ = fs::write(
         format!("{}.meta", paths.repo_index.display()),
         format!("fetched={}\n", now_secs()),
     );
+    Ok(())
+}
+
+pub fn cmd_repo_refresh(paths: &Paths) -> i32 {
+    if let Err(e) = refresh_official_cache(paths) {
+        eprintln!("{}", e);
+        return 1;
+    }
     refresh_local_manifests(paths);
     0
 }

@@ -57,6 +57,10 @@ pub struct Paths {
     pub inst_state: PathBuf,
     pub repo_index: PathBuf,
     pub repo_zip: PathBuf,
+    /// 运行时自动同步生成的 MMA 本地索引（`mu repo sync` 写入，随包索引之后并入）
+    pub repo_auto: PathBuf,
+    /// 可选 GitHub Token 时自动同步生成的 Magisk 旧官方库索引（MMR，同 MMA 机制并入）
+    pub repo_auto_mmr: PathBuf,
     pub changelog_file: PathBuf,
     pub boot_check_file: PathBuf,
     pub lsp_hook_file: PathBuf,
@@ -126,6 +130,14 @@ impl Paths {
             repo_zip: PathBuf::from(env_or(
                 "MU_REPO_ZIP",
                 "/data/local/tmp/module-updater.repo-zips",
+            )),
+            repo_auto: PathBuf::from(env_or(
+                "MU_REPO_AUTO",
+                "/data/local/tmp/module-updater.repo-auto",
+            )),
+            repo_auto_mmr: PathBuf::from(env_or(
+                "MU_REPO_AUTO_MMR",
+                "/data/local/tmp/module-updater.repo-auto-mmr",
             )),
             changelog_file: PathBuf::from(env_or(
                 "MU_CHANGELOG",

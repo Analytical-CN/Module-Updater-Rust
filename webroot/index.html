@@ -325,7 +325,8 @@
   @keyframes pulse{50%{opacity:.25}}
   .panel[hidden]{display:none!important}
   /* 仓库列表分类：chips 切换栏 + 分节标题（不改变行序，仅组边界插标题条） */
-  .repo-chips{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:none}
+  .repo-viewbar{display:flex;align-items:center;gap:8px;margin-top:8px}
+  .repo-chips{flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:none}
   .repo-chips::-webkit-scrollbar{display:none}
   .repo-chip{flex:none;height:30px;padding:0 12px;border-radius:var(--r-pill);background:var(--fill);
     color:var(--sub);font-size:var(--fs-12);font-weight:600;border:0;display:inline-flex;align-items:center;gap:4px}
@@ -333,8 +334,43 @@
   .repo-chip .cnt{opacity:.72;font-weight:500}
   .repo-cat{margin:16px 4px 8px;font-size:var(--fs-12);font-weight:700;color:var(--sub);letter-spacing:.4px}
   .repo-cat:first-child{margin-top:2px}
+  /* 仓库视图切换：列表 / 分类方格 */
+  .repoviewseg{display:inline-flex;gap:2px;padding:3px;border-radius:var(--r-pill);background:var(--fill);
+    box-shadow:inset 0 0 0 1px var(--line);flex:none}
+  .repoviewseg button{appearance:none;border:0;background:transparent;color:var(--sub);font-family:inherit;
+    font-size:var(--fs-12);font-weight:600;height:26px;padding:0 12px;border-radius:var(--r-pill)}
+  .repoviewseg button[aria-selected="true"]{background:var(--primary);color:var(--on-primary);
+    box-shadow:0 1px 4px rgba(0,0,0,.18)}
+  .repo-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px;margin-top:4px}
+  .repo-tile{appearance:none;border:0;font:inherit;text-align:left;color:var(--txt);background:var(--card);
+    border-radius:var(--r-card);box-shadow:var(--shadow-card);padding:13px 14px;display:flex;flex-direction:column;
+    gap:3px;min-height:98px;cursor:pointer;transition:transform var(--dur-fast)}
+  .repo-tile:active{transform:scale(.98)}
+  .repo-tile .tt{font-size:var(--fs-13);font-weight:700;line-height:1.35}
+  .repo-tile .tn{font-size:22px;font-weight:700;color:var(--primary);line-height:1.15;font-variant-numeric:tabular-nums}
+  .repo-tile .tn small{font-size:var(--fs-11);font-weight:600;color:var(--sub);margin-left:3px}
+  .repo-tile .ts{font-size:var(--fs-11);color:var(--sub);line-height:1.45;overflow:hidden;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .repo-tile .tu{font-size:var(--fs-11);color:var(--warn);font-weight:600}
+  .repo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;align-items:stretch}
+  .repo-grid + .repo-grid{margin-top:10px}
+  .repo-card{background:var(--card);border-radius:var(--r-card);padding:12px 14px;box-shadow:var(--shadow-card);
+    display:flex;flex-direction:column;gap:4px;min-width:0;content-visibility:auto;contain-intrinsic-size:auto 160px}
+  .repo-card .rc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;min-width:0}
+  .repo-card .rc-main{min-width:0}
+  .repo-card .rc-top .tag{flex:none;white-space:nowrap}
+  .repo-card .rc-sum{font-size:var(--fs-11);color:var(--sub);line-height:1.5;display:-webkit-box;
+    -webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.9em}
+  .repo-card .repo-actions{margin-top:auto;padding-top:6px}
+  .repo-grid-head{display:flex;align-items:center;gap:8px;margin:2px 2px 10px}
+  .repo-grid-head .grow{flex:1;min-width:0}
+  .repo-grid-head .gt{font-size:var(--fs-15);font-weight:700}
+  .repo-grid-head .gs{font-size:var(--fs-11);color:var(--sub)}
+  .repo-back{appearance:none;border:0;background:var(--fill);color:var(--txt);font-family:inherit;
+    font-size:var(--fs-12);font-weight:600;height:32px;padding:0 12px;border-radius:var(--r-pill);
+    display:inline-flex;align-items:center;gap:4px;flex:none;box-shadow:inset 0 0 0 1px var(--line)}
   .row2{display:flex;gap:8px;align-items:center;margin-bottom:10px}
-  .row2 input[type="text"],.row2 input:not([type]),textarea{
+  .row2 input[type="text"],.row2 input[type="password"],.row2 input:not([type]),textarea{
     flex:1;min-width:0;height:44px;border:0;border-radius:var(--r-ctl);background:var(--fill);color:var(--txt);
     padding:0 var(--sp-3);font-size:var(--fs-14);font-family:inherit;
     box-shadow:inset 0 0 0 1px var(--line),inset 0 1px 2px rgba(0,0,0,.06)}
@@ -423,6 +459,7 @@
   .tag{font-size:var(--fs-11);background:var(--fill);color:var(--sub);border-radius:6px;padding:1px 6px;
     box-shadow:inset 0 0 0 1px var(--line)}
   .tag.staged{color:var(--staged);background:var(--staged-bg)}
+  .tag.upd{color:var(--warn);background:var(--warn-bg)}
 
   /* 镜像模式卡：压缩纵向空间（标题与下拉合并一行、小号按钮、紧凑间距） */
   .mirror-card{padding:12px 14px;contain:none;position:relative;z-index:2}
@@ -514,7 +551,7 @@
       <span class="self-badge idle" id="selfBadge" role="status" aria-live="polite">未检测</span>
     </div>
     <div class="head-meta">
-      <span class="hm-item"><span class="hm-k">版本</span><b class="hm-v" id="headVer">beta2001</b><span class="hm-code" id="headCode">(1002)</span></span>
+      <span class="hm-item"><span class="hm-k">版本</span><b class="hm-v" id="headVer">beta3001</b><span class="hm-code" id="headCode">(1002)</span></span>
       <span class="hm-sep" aria-hidden="true"></span>
       <span class="hm-item"><span class="hm-k">作者</span><b class="hm-v">Analytical_CN</b></span>
     </div>
@@ -592,9 +629,16 @@
         </div>
         <div class="row" style="margin-top:2px">
           <span class="hint" id="repoMeta" style="margin:0;flex:1">模块仓库索引 · 尚未加载</span>
+          <button type="button" class="btn ghost small" id="repoSyncBtn">立即同步</button>
           <button type="button" class="btn ghost small" id="repoRefresh">刷新索引</button>
         </div>
-        <div id="repoChips" class="repo-chips" style="margin-top:8px" hidden></div>
+        <div class="repo-viewbar">
+          <div id="repoChips" class="repo-chips" hidden></div>
+          <div class="repoviewseg" id="repoViewSeg" role="tablist" aria-label="仓库视图">
+            <button type="button" id="repoViewList" role="tab" aria-selected="true" data-view="list" title="列表视图">列表</button>
+            <button type="button" id="repoViewGrid" role="tab" aria-selected="false" data-view="grid" title="按分类方格浏览">方格</button>
+          </div>
+        </div>
       </section>
       <div id="repoList"></div>
       <div id="repoDone" class="done-bar" role="status" hidden></div>
@@ -716,11 +760,22 @@
       </div>
     </section>
 
+    <section class="card">
+      <div class="opt-name">GitHub Token（可选）</div>
+      <div class="opt-desc">配置后自动同步会一并拉取 Magisk 旧官方库（Magisk-Modules-Repo）的模块索引；不配置只同步 KernelSU 官方库与 MMA 社区库。Token 仅存放在本机模块目录（仅 root 可读），不回显、不写日志。</div>
+      <div class="row2" style="margin-top:8px">
+        <input type="password" id="ghTokenInput" placeholder="ghp_… / github_pat_…" autocomplete="off" aria-label="GitHub Token">
+        <button type="button" class="btn primary small" id="ghTokenSave">保存</button>
+        <button type="button" class="btn ghost small" id="ghTokenClear">清除</button>
+      </div>
+      <p class="hint" id="ghTokenMsg"></p>
+    </section>
+
     <section class="card about-card" id="aboutCard">
       <div class="about-hero">
         <div class="about-logo"><img src="img/lsp_icon.png" alt="Module Updater LSPosed 模块图标" loading="lazy" decoding="async"></div>
         <div class="about-title">Module Updater</div>
-        <div class="about-ver">beta2001 · Analytical_CN</div>
+        <div class="about-ver">beta3001 · Analytical_CN</div>
         <div class="about-tag">KernelSU 模块中心 · 更新 / 安装 / 扫描 / 镜像 / Hook</div>
       </div>
       <div class="about-group">
@@ -849,7 +904,8 @@ var S={active:false, running:false, kind:'', title:'', t0:0, logs:[], events:[]}
 var chgMap={}, mirrorsArr=[], bootCheckOn=false, lspHookOn=false, noInterOn=false, curTab='update';
 var modalAction=null;
 var Z={rows:[], sel:{}, expanded:{}, zipst:null, inst:null, scanning:false, moving:false, deleting:false, lastTiers:'t1,t2', scanMode:'default', filter:'', done:false, itemState:{}};
-var R={list:[], loaded:false, loading:false, filter:'', cat:'', lastFetch:0, busy:false};
+var R={list:[], loaded:false, loading:false, filter:'', cat:'', lastFetch:0, busy:false, sync:null, instOnly:false, updOnly:false,
+  view:(function(){ try{ return localStorage.getItem('mu_repo_view')==='grid'?'grid':'list'; }catch(e){ return 'list'; } })()};
 var MIR={lastAt:0, results:{}, testing:false};
 /* 出现动效去重：同类结果列表（模块/仓库/本地 zip/事件/镜像测速）只对新出现的条目播放 fade-up，
  * 避免轮询或筛选重渲染时整列表反复闪动 */
@@ -1931,7 +1987,8 @@ var instLocalTabEl=q('instLocalTab'), instRepoTabEl=q('instRepoTab'), instLocalE
 var scanBtnEl=q('scanBtn'), cancelScanEl=q('cancelScan'), scanModeEl=q('scanMode'), scanModeDefaultEl=q('scanModeDefault'), scanModeQuickEl=q('scanModeQuick'), scanModeFullEl=q('scanModeFull'), scanProgEl=q('scanProgress');
 var moveSelEl=q('moveSel'), deleteSelEl=q('deleteSel');
 var zipSearchEl=q('zipSearch'), zipSelectAllEl=q('zipSelectAll'), zipListEl=q('zipList'), zipScanFootEl=q('zipScanFoot'), zipScanFootTextEl=q('zipScanFootText'), instBarEl=q('instBar'), instInfoEl=q('instInfo'), installSelEl=q('installSel'), zipDoneEl=q('zipDone');
-var repoSearchEl=q('repoSearch'), repoSearchBtnEl=q('repoSearchBtn'), repoMetaEl=q('repoMeta'), repoRefreshEl=q('repoRefresh'), repoListEl=q('repoList'), repoDoneEl=q('repoDone'), repoChipsEl=q('repoChips');
+var repoSearchEl=q('repoSearch'), repoSearchBtnEl=q('repoSearchBtn'), repoMetaEl=q('repoMeta'), repoRefreshEl=q('repoRefresh'), repoSyncBtnEl=q('repoSyncBtn'), repoListEl=q('repoList'), repoDoneEl=q('repoDone'), repoChipsEl=q('repoChips'), repoViewListEl=q('repoViewList'), repoViewGridEl=q('repoViewGrid');
+var ghTokenInputEl=q('ghTokenInput'), ghTokenSaveEl=q('ghTokenSave'), ghTokenClearEl=q('ghTokenClear'), ghTokenMsgEl=q('ghTokenMsg');
 var mirrorTestEl=q('mirrorTest'), mirrorTestInfoEl=q('mirrorTestInfo'), mirrorResultsEl=q('mirrorResults'), customMirrorEl=q('customMirror');
 var mirrorConfEl=q('mirrorConf'), mirrorSaveConfEl=q('mirrorSaveConf'), mirrorResetConfEl=q('mirrorResetConf'), mirrorMsgEl=q('mirrorMsg');
 var bootSwitchEl=q('bootSwitch'), hookSwitchEl=q('hookSwitch'), noInputSwitchEl=q('noInputSwitch');
@@ -2549,6 +2606,7 @@ function repoSourceCounts(list){
 function updateRepoMeta(){
   if(repoRefreshEl){ repoRefreshEl.disabled=!!R.loading; setText(repoRefreshEl, R.loading ? (R.loaded?'刷新中…':'加载中…') : '刷新索引'); }
   if(repoSearchBtnEl) repoSearchBtnEl.disabled=!!R.loading;
+  if(repoSyncBtnEl){ repoSyncBtnEl.disabled=!!R.loading||repoSyncRunning; setText(repoSyncBtnEl, repoSyncRunning?'同步中…':'立即同步'); }
   if(!repoMetaEl) return;
   if(R.loading){
     setHTML(repoMetaEl, '<span class="spin" aria-hidden="true"></span> '+(R.loaded?'正在刷新索引（本地索引即时生效）…':'正在读取仓库索引…'));
@@ -2556,19 +2614,43 @@ function updateRepoMeta(){
   }
   if(R.loaded){
     var c=repoSourceCounts(R.list);
-    setText(repoMetaEl, '索引 '+R.list.length+' 个模块'+(c.loc?('（官方 '+c.off+' · 本地 '+c.loc+'）'):'')+' · 已缓存');
+    var extra='';
+    if(R.sync){
+      if(R.sync.fetched>0){
+        extra+=' · 自动索引 '+R.sync.count+(R.sync.mmr?('+'+R.sync.mmr):'')+' 条'+(R.sync.mmrErr?'（旧官库同步失败）':'')+' · '+fmtSyncTime(R.sync.fetched)+' 同步';
+      } else {
+        extra+=' · 自动索引待同步';
+      }
+      if(R.sync.running) extra+=' · 同步中…';
+    }
+    setText(repoMetaEl, '索引 '+R.list.length+' 个模块'+(c.loc?('（官方 '+c.off+' · 本地 '+c.loc+'）'):'')+' · 已缓存'+extra);
     return;
   }
   setText(repoMetaEl, '模块仓库索引 · 尚未加载');
 }
-var repoWarmAsked=false, repoWarmTimer=null;
+var repoWarmAsked=false, repoWarmTimer=null, repoSyncTimer=null, repoSyncPolls=0, repoSyncRunning=false, repoSyncManual=false;
+function fmtSyncTime(sec){
+  var d=new Date(sec*1000);
+  function p(x){ return x<10?'0'+x:''+x; }
+  return p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());
+}
+function refreshSyncStatus(){
+  exec("'"+MU+"' repo sync status", function(r){
+    if(r.errno!==0) return;
+    var s=String(r.stdout||''), m=s.match(/SYNC\s+fetched=(\d+)\s+count=(\d+)\s+mmr=(\d+)\s+mmr_err=(\d+)\s+running=(\d+)/);
+    if(!m) return;
+    R.sync={fetched:n(m[1]), count:n(m[2]), mmr:n(m[3]), mmrErr:n(m[4]), running:!!n(m[5])};
+    updateRepoMeta(); renderRepoChips();
+  }, 4000);
+}
 function applyRepoListOut(stdout){
-  R.list=parseRepoTSV(stdout||''); R.loaded=true; R.lastFetch=now(); updateRepoMeta(); renderRepoList();
+  R.list=parseRepoTSV(stdout||''); R.loaded=true; R.lastFetch=now(); updateRepoMeta(); renderRepoList(); refreshSyncStatus();
 }
 /* 后台预热本地索引动态源（json=/gh=）的缓存；有调度时短暂等待后静默刷新列表，不显示加载态 */
 function warmLocalIndex(){
   if(repoWarmAsked) return;
   repoWarmAsked=true;
+  startAutoIndexSync();
   exec("'"+MU+"' repo warm 1800", function(r){
     if(r.errno!==0) return;
     if(String(r.stdout||'').indexOf('WARM scheduled')<0) return;
@@ -2580,6 +2662,59 @@ function warmLocalIndex(){
     }, 5600);
   }, 6000);
 }
+/* 自动索引同步（KSU 官方清单 + MMA 社区库；配置 Token 时含 MMR 旧官方库）：
+ * 后台分离进程执行，不阻塞列表首屏；调度/运行中每 3 秒轻量确认一次，
+ * 完成（SYNC fresh）后静默重载列表并刷新状态文案。 */
+function setSyncRunning(on){
+  repoSyncRunning=!!on;
+  if(R.sync) R.sync.running=!!on;
+  updateRepoMeta();
+}
+function finishRepoSync(){
+  repoSyncPolls=0; repoSyncManual=false; setSyncRunning(false);
+  refreshSyncStatus();
+}
+function startAutoIndexSync(){
+  exec("'"+MU+"' repo sync 43200", function(r){
+    if(r.errno!==0) return;
+    var o=String(r.stdout||'');
+    if(o.indexOf('SYNC scheduled')<0 && o.indexOf('SYNC running')<0) return;
+    repoSyncManual=false; repoSyncPolls=0; setSyncRunning(true);
+    if(R.sync) R.sync.running=true;
+    scheduleRepoSyncPoll();
+  }, 6000);
+}
+function scheduleRepoSyncPoll(){
+  if(repoSyncTimer) clearTimeout(repoSyncTimer);
+  if(repoSyncPolls>=30){ finishRepoSync(); return; }
+  repoSyncTimer=setTimeout(function(){
+    repoSyncTimer=null; repoSyncPolls++;
+    if(curTab!=='install' || !instRepoEl || instRepoEl.hidden){
+      repoSyncPolls=0; setSyncRunning(false); repoSyncManual=false;
+      return;
+    }
+    exec("'"+MU+"' repo sync 43200", function(r){
+      if(r.errno===0 && String(r.stdout||'').indexOf('SYNC fresh')>=0){
+        finishRepoSync();
+        if(!R.loading && !R.busy) silentRepoReload();
+        return;
+      }
+      scheduleRepoSyncPoll();
+    }, 6000);
+  }, 3000);
+}
+if(repoSyncBtnEl&&repoSyncBtnEl.addEventListener) repoSyncBtnEl.addEventListener('click', function(){
+  if(repoSyncRunning) return;
+  if(R.loading||R.busy){ toast('仓库列表加载中，请稍候', true); return; }
+  if(repoSyncTimer){ clearTimeout(repoSyncTimer); repoSyncTimer=null; }
+  repoSyncManual=true; repoSyncPolls=0; setSyncRunning(true);
+  if(R.sync) R.sync.running=true;
+  exec("'"+MU+"' repo sync 0", function(r){
+    if(r.errno!==0){ setSyncRunning(false); toast('同步启动失败', true); return; }
+    if(String(r.stdout||'').indexOf('SYNC fresh')>=0){ finishRepoSync(); return; }
+    scheduleRepoSyncPoll();
+  }, 6000);
+});
 function silentRepoReload(){
   if(R.loading||R.busy) return;
   exec("'"+MU+"' repo list", function(r){
@@ -2600,7 +2735,7 @@ function loadRepo(refresh){
       if(repoListEl) repoListEl.setAttribute('aria-busy','false');
       if(r.errno!==0){ toast('仓库索引读取失败',true); if(repoMetaEl) setText(repoMetaEl, '索引读取失败：'+(r.stderr||('返回 '+r.errno)).slice(0,80)); R.loaded=false; updateRepoMeta(); renderRepoList(); return; }
       applyRepoListOut(r.stdout||'');
-      if(!refresh) warmLocalIndex();
+      warmLocalIndex();
     }, 20000);
   }
   if(refresh){
@@ -2610,12 +2745,31 @@ function loadRepo(refresh){
     }, 20000);
   } else fetchList();
 }
+/* 已装 / 可更新判定（仓库列表与筛选共用）：
+ * - 已装：有已装版本或 versionCode，或存在待重启版本；
+ * - 可更新：仅已装条目；本地条目优先比较 versionCode（目标 tcode > instC），
+ *   缺 versionCode 时退回版本字符串差异且不构成降级。 */
+function repoInstalled(m){ return !!(m && (m.instV||m.instC||m.stagedV)); }
+function repoHasUpdate(m){
+  if(!m || !m.instV) return false;
+  var t=n(m.tcode), c=n(m.instC);
+  if(t>0 && c>0) return t>c;
+  if(!m.ver || String(m.ver)===String(m.instV)) return false;
+  return !isDowngradeCode(m.tcode, m.instC, m.ver, m.instV);
+}
+/* 已装 / 可更新筛选（列表与方格共用） */
+function repoFilterFlags(arr){
+  if(R.updOnly) return arr.filter(repoHasUpdate);
+  if(R.instOnly) return arr.filter(repoInstalled);
+  return arr;
+}
 function repoFiltered(){
-  var q=(R.filter||'').toLowerCase();
-  if(!q) return R.list;
-  return R.list.filter(function(m){
+  var arr=repoFilterFlags(R.list), q=(R.filter||'').toLowerCase();
+  if(R.cat) arr=arr.filter(function(m){ return repoCatOf(m)===R.cat; });
+  if(q) arr=arr.filter(function(m){
     return (m.id||'').toLowerCase().indexOf(q)>=0 || (m.name||'').toLowerCase().indexOf(q)>=0 || (m.authors||'').toLowerCase().indexOf(q)>=0 || (m.summary||'').toLowerCase().indexOf(q)>=0;
   });
+  return arr;
 }
 /* ---- 分类浏览：无搜索词时可按类别逛列表；分类规则按顺序首命中，未命中归"其他"。
  * 规则集中在此处，新模块不命中不会丢（落兜底类），调整只需改这张表。 ---- */
@@ -2629,6 +2783,12 @@ var REPO_CATS=[
   {t:'Root / 系统工具', re:/busybox|sqlite|terminal|shell|ndk|node|python|curl|openssl|binar|toybox|chroot|linux|ssh|dropbear|frida|debloat|rubbish|wipe|cache|certificate|toast|nfc|root|mount|backup|twrp|signer|\badb\b|清理|证书|备份|容器/},
   {t:'救砖 / 引导', re:/bootloop|rescue|recovery|protector|救砖/}
 ];
+function repoCatNames(){
+  var a=[];
+  for(var i=0;i<REPO_CATS.length;i++) a.push(REPO_CATS[i].t);
+  a.push('工具与其他');
+  return a;
+}
 function repoCatOf(m){
   if(m._cat) return m._cat;
   var s=((m.id||'')+' '+(m.name||'')+' '+(m.summary||'')).toLowerCase();
@@ -2640,21 +2800,37 @@ function repoCatOf(m){
 function renderRepoChips(){
   if(!repoChipsEl) return;
   if(!R.loaded){ repoChipsEl.hidden=true; return; }
-  var counts={}, i;
-  for(i=0;i<R.list.length;i++){ var c=repoCatOf(R.list[i]); counts[c]=(counts[c]||0)+1; }
-  var h='<button type="button" class="repo-chip'+(R.cat?'':' on')+'" data-cat="">全部 <span class="cnt">'+R.list.length+'</span></button>';
-  for(i=0;i<REPO_CATS.length+1;i++){
-    var t=i<REPO_CATS.length?REPO_CATS[i].t:'工具与其他';
-    if(!counts[t]) continue;
-    h+='<button type="button" class="repo-chip'+(R.cat===t?' on':'')+'" data-cat="'+esc(t)+'">'+esc(t)+' <span class="cnt">'+counts[t]+'</span></button>';
+  var counts={}, i, instN=0, updN=0;
+  for(i=0;i<R.list.length;i++){
+    var c=repoCatOf(R.list[i]); counts[c]=(counts[c]||0)+1;
+    if(repoInstalled(R.list[i])) instN++;
+    if(repoHasUpdate(R.list[i])) updN++;
+  }
+  var gridView=(R.view==='grid');
+  var h='';
+  if(!gridView) h+='<button type="button" class="repo-chip'+(R.cat?'':' on')+'" data-cat="">全部 <span class="cnt">'+R.list.length+'</span></button>';
+  h+='<button type="button" class="repo-chip tog'+(R.instOnly?' on':'')+'" data-flt="inst">仅已装 <span class="cnt">'+instN+'</span></button>';
+  h+='<button type="button" class="repo-chip tog'+(R.updOnly?' on':'')+'" data-flt="upd">可更新 <span class="cnt">'+updN+'</span></button>';
+  if(!gridView){
+    for(i=0;i<REPO_CATS.length+1;i++){
+      var t=i<REPO_CATS.length?REPO_CATS[i].t:'工具与其他';
+      if(!counts[t]) continue;
+      h+='<button type="button" class="repo-chip'+(R.cat===t?' on':'')+'" data-cat="'+esc(t)+'">'+esc(t)+' <span class="cnt">'+counts[t]+'</span></button>';
+    }
   }
   repoChipsEl.hidden=false;
   if(repoChipsEl._h!==h){ repoChipsEl._h=h; repoChipsEl.innerHTML=h; }
 }
 if(repoChipsEl&&repoChipsEl.addEventListener) repoChipsEl.addEventListener('click', function(e){
-  var t=e.target; while(t && t!==repoChipsEl && !(t.getAttribute && t.hasAttribute('data-cat'))) t=t.parentNode;
+  var t=e.target; while(t && t!==repoChipsEl && !(t.getAttribute && (t.hasAttribute('data-cat')||t.hasAttribute('data-flt')))) t=t.parentNode;
   if(!t || t===repoChipsEl) return;
-  R.cat=t.getAttribute('data-cat')||'';
+  if(t.hasAttribute && t.hasAttribute('data-flt')){
+    var f=t.getAttribute('data-flt');
+    if(f==='inst'){ R.instOnly=!R.instOnly; if(R.instOnly) R.updOnly=false; }
+    else if(f==='upd'){ R.updOnly=!R.updOnly; if(R.updOnly) R.instOnly=false; }
+  } else {
+    R.cat=t.getAttribute('data-cat')||'';
+  }
   renderRepoChips(); renderRepoList();
 });
 function repoStateText(m){
@@ -2671,13 +2847,17 @@ function repoRowHtml(m){
   var stateTxt=repoStateText(m);
   var isLocal=(m.src==='local'), isOwn=(m.id===SELF_ID && isLocal);
   var srcAttr=isLocal?'local':'official';
+  var upd=repoHasUpdate(m);
   /* 本地索引条目来源由用户自维护：只要该 id 已安装就显示重装（版本号与索引不一致也算已安装）；
+   * 可更新（目标版本更高）时单独标「可更新」并把按钮显示为「更新」；
    * 官方索引保持原语义：同版本显示重装，版本不同显示安装 */
   var same=(m.instV&&String(m.instV)===String(m.ver)) || (isLocal && !!(m.instV||m.instC||m.stagedV));
-  var tags=isLocal?('<span class="tag">'+(isOwn?'本模块':'本地索引')+'</span> '):(m.meta?'<span class="tag">元模块</span> ':'');
+  var tags='';
+  if(upd && !m.stagedV) tags+='<span class="tag upd">可更新 → '+esc(m.ver||m.tcode)+'</span> ';
+  tags+=isLocal?('<span class="tag">'+(isOwn?'本模块':'本地索引')+'</span> '):(m.meta?'<span class="tag">元模块</span> ':'');
   if(m.stagedV) tags+='<span class="tag staged">待重启</span> ';
   if(!isLocal) tags+='<span class="tag">官方收录</span>';
-  var actLabel=m.stagedV?'重新安装':(same?'重装':'安装');
+  var actLabel=m.stagedV?'重新安装':(upd?'更新':(same?'重装':'安装'));
   var tail=isLocal?'本地索引 · repo-indexes':('★'+esc(m.stars||'0')+' · 更新于 '+esc(String(m.upd||'').slice(0,10)));
   return '<article class="item'+animCls(animSeenRepo,m.id+'|'+srcAttr+'|'+(m.name||'')+'|'+m.ver+'|'+stateTxt)+'">'+
     '<div class="item-top"><div class="item-main"><div class="name">'+esc(m.name||m.id)+'</div>'+
@@ -2686,6 +2866,91 @@ function repoRowHtml(m){
     '<div class="zip-sub">'+esc(m.summary||'')+'</div>'+
     '<div class="repo-actions">'+tags+'<span class="grow">'+tail+'</span>'+
     '<button type="button" class="btn small primary" data-repo="'+esc(m.id)+'" data-repo-name="'+esc(m.name||'')+'" data-repo-src="'+srcAttr+'">'+esc(actLabel)+'</button></div></article>';
+}
+/* 方格视图卡片：与列表行共用安装按钮属性与已装/可更新判定，信息更紧凑 */
+function repoCardHtml(m){
+  var stateTxt=repoStateText(m);
+  var isLocal=(m.src==='local'), isOwn=(m.id===SELF_ID && isLocal);
+  var srcAttr=isLocal?'local':'official';
+  var upd=repoHasUpdate(m);
+  var same=(m.instV&&String(m.instV)===String(m.ver)) || (isLocal && !!(m.instV||m.instC||m.stagedV));
+  var topTag='';
+  if(upd && !m.stagedV) topTag='<span class="tag upd">可更新 → '+esc(m.ver||m.tcode)+'</span>';
+  else if(m.stagedV) topTag='<span class="tag staged">待重启</span>';
+  else topTag='<span class="tag">'+(isLocal?(isOwn?'本模块':'本地索引'):(m.meta?'元模块':'官方收录'))+'</span>';
+  var actLabel=m.stagedV?'重新安装':(upd?'更新':(same?'重装':'安装'));
+  var tail=isLocal?'本地索引 · repo-indexes':('★'+esc(m.stars||'0')+' · 更新于 '+esc(String(m.upd||'').slice(0,10)));
+  return '<article class="repo-card'+animCls(animSeenRepo,'g|'+m.id+'|'+srcAttr+'|'+(m.name||'')+'|'+m.ver+'|'+stateTxt)+'">'+
+    '<div class="rc-top"><div class="rc-main"><div class="name">'+esc(m.name||m.id)+'</div>'+
+    '<div class="id">'+esc(m.id)+'</div></div>'+topTag+'</div>'+
+    '<div class="zip-sub">作者 '+esc(m.authors||'—')+' · 版本 '+esc(m.ver||'—')+' · '+stateTxt+'</div>'+
+    '<div class="rc-sum">'+esc(m.summary||'')+'</div>'+
+    '<div class="repo-actions"><span class="grow">'+tail+'</span>'+
+    '<button type="button" class="btn small primary" data-repo="'+esc(m.id)+'" data-repo-name="'+esc(m.name||'')+'" data-repo-src="'+srcAttr+'">'+esc(actLabel)+'</button></div></article>';
+}
+/* 方格视图：无类别且无搜索词时展示分类方格（点击进入该类型）；进入类型或搜索时
+ * 用紧凑卡片展示模块，分块插入（每块独立网格容器，避免未闭合容器导致追加错位）。 */
+var REPO_GRID_CHUNK=24;
+function repoGridBlock(list, from, to){
+  var h='<div class="repo-grid">';
+  for(var i=from;i<to;i++) h+=repoCardHtml(list[i]);
+  return h+'</div>';
+}
+function renderRepoGrid(gen){
+  if(R.loading){
+    if(!R.loaded) setHTML(repoListEl, loadingHTML('正在读取模块仓库索引…'));
+    return;
+  }
+  if(!R.loaded){
+    setHTML(repoListEl, emptyHTML('索引尚未就绪','点「刷新索引」拉取官方仓库列表（本地索引需放入模块目录 repo-indexes/）。',''));
+    return;
+  }
+  var q=(R.filter||'').trim();
+  if(!R.cat && !q){
+    var base=repoFilterFlags(R.list);
+    if(!base.length){ setHTML(repoListEl, emptyHTML('没有匹配的模块','换个筛选条件再试。','')); return; }
+    var counts={}, upds={}, names={}, namesN={}, i;
+    for(i=0;i<base.length;i++){
+      var c=repoCatOf(base[i]); counts[c]=(counts[c]||0)+1;
+      if(repoHasUpdate(base[i])) upds[c]=(upds[c]||0)+1;
+      if(!names[c]){ names[c]=[]; namesN[c]=0; }
+      if(namesN[c]<3){ var nm=base[i].name||base[i].id||''; if(nm){ names[c].push(nm); namesN[c]++; } }
+    }
+    var tiles='', cats=repoCatNames();
+    for(var k=0;k<cats.length;k++){
+      var t=cats[k]; if(!counts[t]) continue;
+      tiles+='<button type="button" class="repo-tile fade-up" data-repo-cat="'+esc(t)+'">'+
+        '<div class="tt">'+esc(t)+'</div>'+
+        '<div class="tn">'+counts[t]+'<small>个模块</small></div>'+
+        (upds[t]?('<div class="tu">可更新 '+upds[t]+'</div>'):'')+
+        '<div class="ts">'+esc((names[t]||[]).join('、'))+'</div></button>';
+    }
+    setHTML(repoListEl, '<div class="repo-tiles">'+tiles+'</div>');
+    return;
+  }
+  var list=repoFiltered();
+  var head='';
+  if(R.cat){
+    head='<div class="repo-grid-head"><button type="button" class="repo-back" data-repo-back="1">← 全部类型</button>'+
+      '<div class="grow"><div class="gt">'+esc(R.cat)+'</div><div class="gs">'+list.length+' 个模块'+(q?(' · 搜索「'+esc(q)+'」'):'')+'</div></div></div>';
+  } else {
+    head='<div class="repo-grid-head"><div class="grow"><div class="gt">搜索结果</div><div class="gs">'+list.length+' 个模块</div></div></div>';
+  }
+  if(!list.length){ setHTML(repoListEl, head+emptyHTML('没有匹配的模块','换个名称、id 或作者再试。','')); return; }
+  if(list.length<=REPO_GRID_CHUNK){
+    setHTML(repoListEl, head+repoGridBlock(list,0,list.length));
+    return;
+  }
+  repoListEl.innerHTML=head+repoGridBlock(list,0,REPO_GRID_CHUNK);
+  var pos=REPO_GRID_CHUNK;
+  (function more(){
+    if(gen!==repoRenderGen) return;
+    var end=Math.min(pos+REPO_GRID_CHUNK, list.length);
+    var block=repoGridBlock(list,pos,end);
+    pos=end;
+    repoListEl.insertAdjacentHTML('beforeend', block);
+    if(pos<list.length) requestAnimationFrame(more);
+  })();
 }
 /* 列表超过该条数时分片渲染：首帧只写首批，剩余用 rAF 逐批追加，避免打字/刷新期间
  * 一次性重建全部节点阻塞主线程；≤该条数走 setHTML 签名跳过（内容不变零 DOM 写入）。
@@ -2698,6 +2963,7 @@ function renderRepoList(){
   if(!repoListEl) return;
   var gen=++repoRenderGen; /* 新渲染使未完成的追加分片失效 */
   renderRepoChips();
+  if(R.view==='grid'){ renderRepoGrid(gen); return; }
   if(R.loading){
     if(!R.loaded) setHTML(repoListEl, loadingHTML('正在读取模块仓库索引…'));
     return;
@@ -2741,8 +3007,13 @@ function renderRepoList(){
   })();
 }
 if(repoListEl&&repoListEl.addEventListener) repoListEl.addEventListener('click', function(e){
-  var t=e.target; while(t && t!==repoListEl && !(t.getAttribute && t.getAttribute('data-repo'))) t=t.parentNode;
+  var t=e.target;
+  while(t && t!==repoListEl && !(t.getAttribute && (t.getAttribute('data-repo')||t.getAttribute('data-repo-cat')||t.getAttribute('data-repo-back')))) t=t.parentNode;
   if(!t || t===repoListEl) return;
+  /* 方格视图：分类方格进入对应类型；返回按钮回到全部分类（纯内存重渲染，无根调用） */
+  var rcat=t.getAttribute && t.getAttribute('data-repo-cat');
+  if(rcat){ R.cat=rcat; renderRepoList(); return; }
+  if(t.getAttribute && t.getAttribute('data-repo-back')){ R.cat=''; renderRepoList(); return; }
   var id=t.getAttribute('data-repo');
   var srcAttr=t.getAttribute('data-repo-src')||'';
   var nm=t.getAttribute('data-repo-name')||'';
@@ -2768,9 +3039,25 @@ if(repoListEl&&repoListEl.addEventListener) repoListEl.addEventListener('click',
     '<div class="mm">来源：'+(isLocal?'本地索引（repo-indexes'+(isOwn?' · 本模块':'')+'）→ zipUrl / updateJson → 镜像竞速下载并由 KernelSU 安装。':'modules.kernelsu.org 官方索引 → GitHub Release；确认后解析下载地址、走镜像竞速下载并由 KernelSU 安装。')+'</div>'+
     (m&&m.stagedV?'<div class="mm" style="color:var(--warn)">当前已有待重启版本，确认后会重新下载并替换该模块。</div>':'')+
     '<div class="mm">安装会覆盖当前已安装版本。</div>';
-  var okTxt=down?'仍要降级安装':((m&&(m.instV||m.stagedV))?'确认重装':(m&&m.otherInst?'确认替换安装':'确认安装'));
+  var okTxt=down?'仍要降级安装':((m&&repoHasUpdate(m)&&!m.stagedV)?'确认更新':((m&&(m.instV||m.stagedV))?'确认重装':(m&&m.otherInst?'确认替换安装':'确认安装')));
   openConfirm(down?'确认降级安装仓库模块':'确认安装仓库模块', html, okTxt, function(){ startRepoInstall(m||{id:id, name:nm||id, src:''}); });
 });
+/* 仓库视图切换：纯内存重渲染，不触发任何根调用；选择写入本地存储 */
+function syncRepoViewButtons(){
+  if(repoViewListEl) repoViewListEl.setAttribute('aria-selected', R.view==='list'?'true':'false');
+  if(repoViewGridEl) repoViewGridEl.setAttribute('aria-selected', R.view==='grid'?'true':'false');
+}
+function setRepoView(v){
+  v=(v==='grid')?'grid':'list';
+  if(R.view===v){ syncRepoViewButtons(); return; }
+  R.view=v; R.cat='';
+  try{ localStorage.setItem('mu_repo_view', v); }catch(e){}
+  syncRepoViewButtons();
+  renderRepoChips();
+  renderRepoList();
+}
+if(repoViewListEl&&repoViewListEl.addEventListener) repoViewListEl.addEventListener('click', function(){ setRepoView('list'); });
+if(repoViewGridEl&&repoViewGridEl.addEventListener) repoViewGridEl.addEventListener('click', function(){ setRepoView('grid'); });
 function startRepoInstall(m){
   var id=(m&&m.id)||'';
   if(!safeId(id)) return;
@@ -2954,6 +3241,35 @@ if(noInputSwitchEl&&noInputSwitchEl.addEventListener) noInputSwitchEl.addEventLi
   }, 8000);
 });
 
+/* 可选 GitHub Token：仅用状态查询回显「已配置/未配置」，值本身不回显、不写日志；
+ * 保存/清除经 mu repo token，保存前在前端先做字符集校验避免命令注入。 */
+function setGhTokenMsg(t){ if(ghTokenMsgEl) setText(ghTokenMsgEl, t||''); }
+function refreshGhTokenState(){
+  exec("'"+MU+"' repo token", function(r){
+    if(r.errno!==0) return;
+    var s=String(r.stdout||'');
+    setGhTokenMsg(s.indexOf('TOKEN set')>=0?'已配置：自动同步会一并拉取 Magisk 旧官方库':'未配置：只同步 KernelSU 官方库与 MMA 社区库');
+  }, 4000);
+}
+if(ghTokenSaveEl&&ghTokenSaveEl.addEventListener) ghTokenSaveEl.addEventListener('click', function(){
+  var tok=String((ghTokenInputEl&&ghTokenInputEl.value)||'').trim();
+  if(!/^[A-Za-z0-9_-]{20,255}$/.test(tok)){ setGhTokenMsg('Token 格式无效（应为 20–255 位字母、数字、_ 或 -）'); toast('Token 格式无效', true); return; }
+  exec("'"+MU+"' repo token set '"+tok+"'", function(r){
+    if(r.errno!==0){ var msg=String(r.stderr||'保存失败').replace(/\s+$/,''); setGhTokenMsg(msg); toast('保存 Token 失败：'+msg, true); return; }
+    if(ghTokenInputEl) ghTokenInputEl.value='';
+    setGhTokenMsg('已保存：下次自动同步会拉取 Magisk 旧官方库（仅存本机，不回显）');
+    toast('GitHub Token 已保存');
+  }, 6000);
+});
+if(ghTokenClearEl&&ghTokenClearEl.addEventListener) ghTokenClearEl.addEventListener('click', function(){
+  exec("'"+MU+"' repo token clear", function(r){
+    if(r.errno!==0){ toast('清除 Token 失败', true); return; }
+    setGhTokenMsg('已清除：只同步 KernelSU 官方库与 MMA 社区库');
+    toast('GitHub Token 已清除');
+    refreshSyncStatus();
+  }, 6000);
+});
+
 /* 从后台/文件管理器返回时刷新状态，避免外部删除 modules_update 后仍显示旧的待重启缓存 */
 if(typeof document.addEventListener==='function'){
   document.addEventListener('visibilitychange', function(){
@@ -2972,7 +3288,9 @@ if(typeof document.addEventListener==='function'){
   else if(h==='settings'){ setTab('settings'); }
 })();
 renderOpts();
+syncRepoViewButtons();
 loadStatus();
+refreshGhTokenState();
 })();
 </script>
 </body>

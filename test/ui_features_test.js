@@ -19,6 +19,7 @@ function makeEl(id) {
     setAttribute(k, v) { this.attrs[k] = String(v); },
     getAttribute(k) { return this.attrs[k] == null ? null : this.attrs[k]; },
     querySelectorAll() { return []; },
+    insertAdjacentHTML(pos, html) { this.innerHTML += html; },
     click() { this.dispatch('click', { target: this }); }
   };
   return el;
@@ -26,11 +27,12 @@ function makeEl(id) {
 const ids = ['list','listInfo','num','heroTitle','heroSub','dot','check','update','mode','save','logbox','log','toast','optSeg','optDesc','modal','mBody','mLater','mUpdate','doneBar','mTitle',
  'tabUpdate','tabInstall','tabSettings','panelUpdate','panelInstall','panelSettings','instLocalTab','instRepoTab','instLocal','instRepo',
  'scanBtn','cancelScan','scanMode','scanModeDefault','scanModeQuick','scanModeFull','scanProgress','zipSearch','zipSelectAll','zipList','zipScanFoot','zipScanFootText','instBar','instInfo','installSel','moveSel','deleteSel','zipDone',
- 'repoSearch','repoSearchBtn','repoMeta','repoRefresh','repoList','repoDone','mirrorTest','mirrorTestInfo','mirrorResults','customMirror','customMirrorBtn',
+ 'repoSearch','repoSearchBtn','repoMeta','repoRefresh','repoSyncBtn','repoList','repoDone','repoChips','repoViewList','repoViewGrid','mirrorTest','mirrorTestInfo','mirrorResults','customMirror','customMirrorBtn',
  'mirrorConf','mirrorSaveConf','mirrorResetConf','mirrorMsg','bootSwitch','hookSwitch','noInputSwitch',
  'heroCard','listHead','scriptPanel','scriptTitle','scriptSub','scriptBadge','scriptDone','scriptEvents','scriptLog','scriptBack',
  'readmeModal','rmTitle','rmBody','rmClose','rebootFab','rebootLabel',
  'aboutCard','supEntry','repoEntry','aboutModDualwifi','aboutModChargeBoost','aboutModTailscaled','aboutModSelf','dnModal','dnClose','dnNoMore','dnSave','dnQrImg','dnMsg',
+ 'ghTokenInput','ghTokenSave','ghTokenClear','ghTokenMsg',
  'modePick','modeBtn','modeBtnText','modeMenu','selfBadge','headVer','headCode'];
 const els = {};
 ids.forEach(function (id) { els[id] = makeEl(id); });
@@ -118,6 +120,11 @@ function run() {
       return reply(0, 'https://xsadwsd.kdns.fr/https://github.com/Analytical-CN\n');
     }
     if (cmd.indexOf("' repo warm") >= 0) return reply(0, 'WARM scheduled\n');
+    if (cmd.indexOf("' repo sync status") >= 0) return reply(0, 'SYNC fetched=1798120402 count=57 mmr=24 mmr_err=0 running=0\n');
+    if (cmd.indexOf("' repo sync") >= 0) return reply(0, 'SYNC fresh\n');
+    if (cmd.indexOf("' repo token set ") >= 0) return reply(0, 'TOKEN set\n');
+    if (cmd.indexOf("' repo token clear") >= 0) return reply(0, 'TOKEN cleared\n');
+    if (cmd.indexOf("' repo token") >= 0) return reply(0, 'TOKEN none\n');
     if (cmd.indexOf("' repo list") >= 0) return reply(0,
       'dualwifi\t双频并联\tv1.47\tAnalytical_CN\t0\t2026-12-19\t0\t双 WiFi\t\t\t\t\tlocal\n' +
       'charge_boost\tCharge Boost\tv1.0.0\tAnalytical_CN\t0\t2026-12-19\t0\t亮屏快充\t\t\t\t\tlocal\n' +
@@ -224,9 +231,13 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert(els.repoList.innerHTML.indexOf('class="item fade-up"') >= 0, '仓库结果新条目应播放统一出现动效');
   // 后台预热本地索引：首次加载列表后异步调用 repo warm；调度成功则延时静默重载列表
   assert(calls.slice(nInst).some(c => c.indexOf("' repo warm 1800") >= 0), '首次进入仓库页应异步预热本地索引：' + calls.slice(nInst).join('|'));
+  assert(calls.slice(nInst).some(c => c.indexOf("' repo sync 43200") >= 0), '首次进入仓库页应异步调度自动索引同步：' + calls.slice(nInst).join('|'));
   const repoListBefore = calls.filter(c => c.indexOf("' repo list") >= 0).length;
   await wait(5900);
   assert(calls.filter(c => c.indexOf("' repo list") >= 0).length === repoListBefore + 1, '后台预热调度后应静默重载仓库列表');
+  await wait(40);
+  assert(/自动索引 57\+24 条 · \d\d-\d\d \d\d:\d\d 同步/.test(els.repoMeta.textContent), '仓库页应显示自动索引条数与上次同步时间：' + els.repoMeta.textContent);
+  assert(calls.some(c => c.indexOf("' repo sync status") >= 0), '仓库页应查询自动同步状态');
   assert(els.modal.hidden === true, '后台预热不应弹出确认框');
   els.instLocalTab.click();
   assert(els.tabInstall.classList.contains('busy'), '本地扫描中安装页签应显示忙碌圆点');
@@ -328,7 +339,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert(els.repoList.innerHTML.indexOf('已装 1.0') >= 0 && els.repoList.innerHTML.indexOf('待重启 1.1') >= 0, '仓库列表应显示已装与待重启');
   assert(els.repoList.innerHTML.indexOf('本模块') >= 0 && els.repoList.innerHTML.indexOf('本地索引 · repo-indexes') >= 0, '仓库列表应显示本地索引（本模块）条目：' + els.repoList.innerHTML);
   assert(els.repoList.innerHTML.indexOf('双频并联') >= 0 && els.repoList.innerHTML.indexOf('Charge Boost') >= 0 && els.repoList.innerHTML.indexOf('Tailscaled Next') >= 0 && els.repoList.innerHTML.indexOf('>本地索引</span>') >= 0, '仓库列表应显示本地索引其它模块：' + els.repoList.innerHTML);
-  assert(/data-repo="tailscaled-next"[^>]*>重装<\/button>/.test(els.repoList.innerHTML), '已安装的本地索引模块即使版本与索引不同也应显示重装：' + els.repoList.innerHTML);
+  assert(/data-repo="tailscaled-next"[^>]*>更新<\/button>/.test(els.repoList.innerHTML), '已安装的本地索引模块目标版本更高时应显示更新：' + els.repoList.innerHTML);
+  assert(els.repoList.innerHTML.indexOf('可更新 → beta1001') >= 0, '可更新条目应显示「可更新」标签');
   assert(/data-repo="dualwifi"[^>]*>安装<\/button>/.test(els.repoList.innerHTML), '未安装的本地索引模块仍显示安装');
   assert(/data-repo="old_mod"[^>]*>安装<\/button>/.test(els.repoList.innerHTML), '官方索引已装但目标版本不同的模块仍显示安装');
   // 同 id 不同名并存：zygisksu 官方 Zygisk Next 与本地 NeoZygisk 两行都显示，状态按名称归因
@@ -365,6 +377,61 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const posDw = ht.indexOf('双频并联'), posDemo = ht.indexOf('演示模块'), posSelf = ht.indexOf('Module Updater');
     assert(posDw >= 0 && posDemo > posDw && posSelf > posDemo, '仓库列表应保持后端顺序：本地索引在前、官方居中、本模块自身置末：' + [posDw, posDemo, posSelf].join('/'));
   }
+  // 仅看已装 / 可更新筛选：点击 chip 切换，不触发根调用
+  {
+    const nf = calls.length;
+    els.repoChips.dispatch('click', { target: { hasAttribute: k => k === 'data-flt', getAttribute: k => k === 'data-flt' ? 'upd' : null, parentNode: els.repoChips } });
+    assert(calls.length === nf, '可更新筛选不应触发根调用');
+    assert(els.repoList.innerHTML.indexOf('Tailscaled Next') >= 0 && els.repoList.innerHTML.indexOf('双频并联') < 0, '可更新筛选应只保留可更新条目：' + els.repoList.innerHTML.slice(0, 120));
+    els.repoChips.dispatch('click', { target: { hasAttribute: k => k === 'data-flt', getAttribute: k => k === 'data-flt' ? 'upd' : null, parentNode: els.repoChips } });
+    assert(els.repoList.innerHTML.indexOf('双频并联') >= 0, '再次点击可更新筛选应取消');
+    // 立即同步：强制调用 repo sync 0 并轻量轮询（mock 直接回 SYNC fresh）
+    const nsy = calls.length;
+    els.repoSyncBtn.click();
+    await wait(40);
+    assert(calls.slice(nsy).some(c => c.indexOf("' repo sync 0") >= 0), '立即同步应强制调度 repo sync 0');
+    assert(els.repoSyncBtn.disabled === false && els.repoSyncBtn.textContent === '立即同步', '同步完成后恢复按钮');
+  }
+  // 视图切换：列表 / 方格（按类型加载，点方格进入该类）
+  {
+    const ng = calls.length;
+    els.repoViewGrid.click();
+    assert(calls.length === ng, '切到方格视图不应触发根调用：' + calls.slice(ng).join('|'));
+    assert(els.repoViewGrid.getAttribute('aria-selected') === 'true' && els.repoViewList.getAttribute('aria-selected') === 'false', '方格视图按钮应选中');
+    assert(els.repoList.innerHTML.indexOf('class="repo-tiles"') >= 0 && els.repoList.innerHTML.indexOf('data-repo-cat="Zygisk / Xposed 生态"') >= 0, '方格视图应显示分类方格：' + els.repoList.innerHTML.slice(0, 260));
+    assert(els.repoList.innerHTML.indexOf('<div class="tn">2<small>个模块</small></div>') >= 0, '分类方格应显示该类型模块数：' + els.repoList.innerHTML.slice(0, 300));
+    assert(els.repoChips.innerHTML.indexOf('data-cat=') < 0 && els.repoChips.innerHTML.indexOf('data-flt="upd"') >= 0 && els.repoChips.innerHTML.indexOf('data-flt="inst"') >= 0, '方格视图 chips 只保留已装/可更新筛选：' + els.repoChips.innerHTML);
+    // 筛选在方格视图生效：仅可更新只剩含 Tailscaled Next 的网络类
+    els.repoChips.dispatch('click', { target: { hasAttribute: k => k === 'data-flt', getAttribute: k => k === 'data-flt' ? 'upd' : null, parentNode: els.repoChips } });
+    assert(els.repoList.innerHTML.indexOf('data-repo-cat="网络 / DNS / 广告"') >= 0 && els.repoList.innerHTML.indexOf('data-repo-cat="Zygisk / Xposed 生态"') < 0, '方格视图可更新筛选应只保留含可更新模块的类型：' + els.repoList.innerHTML.slice(0, 260));
+    els.repoChips.dispatch('click', { target: { hasAttribute: k => k === 'data-flt', getAttribute: k => k === 'data-flt' ? 'upd' : null, parentNode: els.repoChips } });
+    // 点分类方格进入该类型
+    els.repoList.dispatch('click', { target: { getAttribute: k => k === 'data-repo-cat' ? '网络 / DNS / 广告' : null, parentNode: els.repoList } });
+    assert(calls.length === ng, '进入分类不应触发根调用');
+    assert(els.repoList.innerHTML.indexOf('class="repo-grid"') >= 0 && els.repoList.innerHTML.indexOf('data-repo-back="1"') >= 0 && els.repoList.innerHTML.indexOf('双频并联') >= 0 && els.repoList.innerHTML.indexOf('Tailscaled Next') >= 0, '进入分类应显示该类型模块卡片与返回按钮：' + els.repoList.innerHTML.slice(0, 300));
+    assert(els.repoList.innerHTML.indexOf('class="repo-card') >= 0 && els.repoList.innerHTML.indexOf('演示模块') < 0, '分类内只应出现该类型模块卡片');
+    assert(/data-repo="tailscaled-next"[^>]*>更新<\/button>/.test(els.repoList.innerHTML), '方格卡片的已装可更新条目应显示更新按钮：' + els.repoList.innerHTML);
+    // 卡片按钮仍走统一确认弹窗（同 id 变体参数不受影响）
+    els.repoList.dispatch('click', { target: { getAttribute: k => ({ 'data-repo': 'tailscaled-next', 'data-repo-name': 'Tailscaled Next', 'data-repo-src': 'local' }[k] || null), parentNode: els.repoList } });
+    assert(els.modal.hidden === false && /确认更新|确认安装/.test(els.mUpdate.textContent), '方格卡片操作应打开统一确认弹窗：' + els.mUpdate.textContent);
+    els.mLater.click();
+    // 返回全部分类
+    els.repoList.dispatch('click', { target: { getAttribute: k => k === 'data-repo-back' ? '1' : null, parentNode: els.repoList } });
+    assert(els.repoList.innerHTML.indexOf('class="repo-tiles"') >= 0, '返回后应回到分类方格');
+    // 方格视图内搜索：按关键词跨类型展示卡片
+    els.repoSearch.value = '演示'; els.repoSearch.dispatch('input', {});
+    await wait(140);
+    assert(els.repoList.innerHTML.indexOf('演示模块') >= 0 && els.repoList.innerHTML.indexOf('搜索结果') >= 0 && els.repoList.innerHTML.indexOf('class="repo-tiles"') < 0, '方格视图搜索应直接展示匹配卡片：' + els.repoList.innerHTML.slice(0, 260));
+    els.repoSearch.value = ''; els.repoSearch.dispatch('input', {});
+    await wait(140);
+    assert(els.repoList.innerHTML.indexOf('class="repo-tiles"') >= 0, '清空搜索应回到分类方格');
+    // 切回列表视图恢复原样
+    const nl = calls.length;
+    els.repoViewList.click();
+    assert(calls.length === nl, '切回列表不应触发根调用');
+    assert(els.repoViewList.getAttribute('aria-selected') === 'true' && els.repoList.innerHTML.indexOf('class="item') >= 0 && els.repoList.innerHTML.indexOf('演示模块') >= 0, '切回列表应恢复列表行渲染：' + els.repoList.innerHTML.slice(0, 120));
+    assert(els.repoChips.innerHTML.indexOf('data-cat="') >= 0, '列表视图 chips 应恢复分类筛选');
+  }
   const n2 = calls.length;
   els.repoSearch.value = 'xyz无'; els.repoSearch.dispatch('input', {});
   await wait(140);
@@ -372,14 +439,14 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   els.repoSearch.value = '演示'; els.repoSearch.dispatch('input', {});
   await wait(140);
   // 仓库降级：目标版本号低于已装版本时提示降级，手动确认后仍允许安装
-  els.repoList.dispatch('click', { target: { getAttribute: () => 'old_mod', parentNode: els.repoList } });
+  els.repoList.dispatch('click', { target: { getAttribute: k => k === 'data-repo' ? 'old_mod' : null, parentNode: els.repoList } });
   await wait(30);
   assert(els.modal.hidden === false && els.mBody.innerHTML.indexOf('降级安装') >= 0, '仓库降级安装应提示：' + els.mBody.innerHTML);
   assert(els.mUpdate.textContent === '仍要降级安装', '仓库降级安装按钮应明确提示：' + els.mUpdate.textContent);
   els.mLater.click();
   assert(els.modal.hidden === true, '取消降级应关闭确认弹窗');
   // 点击安装 → 立即确认弹窗（展示已装/待重启）→ repo-install（不再先阻塞 resolve）
-  els.repoList.dispatch('click', { target: { getAttribute: () => 'demo_mod', parentNode: els.repoList } });
+  els.repoList.dispatch('click', { target: { getAttribute: k => k === 'data-repo' ? 'demo_mod' : null, parentNode: els.repoList } });
   await wait(40);
   assert(els.modal.hidden === false && els.mBody.innerHTML.indexOf('待重启 1.1') >= 0 && els.mBody.innerHTML.indexOf('官方索引') >= 0, '仓库确认框应展示状态与来源');
   assert(els.mUpdate.textContent === '确认重装', '已装/待重启时按钮应为确认重装');
@@ -400,7 +467,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert(els.scriptPanel.hidden === true && els.heroCard.hidden === false && els.list.hidden === false, '返回更新页应恢复普通视图');
   // 仓库安装失败：下载失败 / 安装失败分别报错；右下角变为警示色「重试」按钮，点击重试失败操作
   repoFailNext = 'dl';
-  els.repoList.dispatch('click', { target: { getAttribute: () => 'demo_mod', parentNode: els.repoList } });
+  els.repoList.dispatch('click', { target: { getAttribute: k => k === 'data-repo' ? 'demo_mod' : null, parentNode: els.repoList } });
   await wait(30);
   els.mUpdate.click();
   await wait(220);
@@ -417,7 +484,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await wait(40);
   // 安装失败：报安装失败，不得混入下载失败文案；同样提供重试
   repoFailNext = 'inst';
-  els.repoList.dispatch('click', { target: { getAttribute: () => 'demo_mod', parentNode: els.repoList } });
+  els.repoList.dispatch('click', { target: { getAttribute: k => k === 'data-repo' ? 'demo_mod' : null, parentNode: els.repoList } });
   await wait(30);
   els.mUpdate.click();
   await wait(220);
@@ -435,6 +502,18 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const n3 = calls.length;
   await wait(300);
   assert(calls.length === n3, '设置页打开零调用');
+  // GitHub Token：非法前端拦截；合法保存/清除调用 repo token 且不回显
+  els.ghTokenInput.value = 'bad';
+  els.ghTokenSave.click();
+  assert(!calls.some(c => c.indexOf("' repo token set") >= 0), '非法 Token 不应执行命令');
+  els.ghTokenInput.value = 'ghp_' + 'a'.repeat(30);
+  els.ghTokenSave.click();
+  await wait(50);
+  assert(calls.some(c => c.indexOf("' repo token set 'ghp_") >= 0), '合法 Token 应调用 repo token set');
+  assert(els.ghTokenInput.value === '' && els.ghTokenMsg.textContent.indexOf('已保存') >= 0, '保存后应清空输入并显示已保存');
+  els.ghTokenClear.click();
+  await wait(50);
+  assert(calls.some(c => c.indexOf("' repo token clear") >= 0), '清除应调用 repo token clear');
   // 镜像测试走 spawn+poll 后台任务，不阻塞 WebView；结果时间显示绝对日期时分
   els.mirrorTest.click();
   assert(els.tabSettings.classList.contains('busy'), '镜像测试中设置页签应显示忙碌圆点');

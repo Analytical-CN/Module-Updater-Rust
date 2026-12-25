@@ -185,6 +185,8 @@ fn run() -> i32 {
                 "refresh" => repo::cmd_repo_refresh(&paths),
                 "list" => repo::cmd_repo_list(&paths),
                 "warm" => repo::cmd_repo_warm(&paths, &args[1..]),
+                "sync" => repo::cmd_repo_sync(&paths, &args[1..]),
+                "token" => repo::cmd_repo_token(&paths, &args[1..]),
                 "install" => {
                     let mut c = ctx::Ctx::new();
                     repo::cmd_repo_install(
@@ -206,7 +208,7 @@ fn run() -> i32 {
                     }
                 }
                 _ => {
-                    eprintln!("用法: repo refresh | list | warm [ttl] | install <id>");
+                    eprintln!("用法: repo refresh | list | warm [ttl] | sync [ttl|status] | token [set <token>|clear] | install <id>");
                     1
                 }
             }
