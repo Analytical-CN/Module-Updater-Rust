@@ -1,7 +1,7 @@
 id=adaptive_module_hub
 name=Module Updater
-version=beta3002
-versionCode=3002
+version=beta3003
+versionCode=3003
 author=Analytical_CN
 description=KernelSU 模块更新与安装中心：检查并自动更新、安装仓库与本地模块包、多镜像加速；单一 Rust 程序，空闲零常驻。
 updateJson=https://raw.githubusercontent.com/Analytical-CN/Module-Updater-Rust/main/update.json

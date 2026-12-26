@@ -1,16 +1,22 @@
-"""工程版本适配器（规范 §3 v0.3.1，前缀版 Beta<N>/Release<N>）。
+"""工程版本适配器（规范 §3 v0.3.1，前缀版 Beta<N>/Release<N>）——全局连续编号。
 
 框架版本（FRAMEWORK_VERSION）：
-  dev     -> Beta<N>      例：Beta1005
-  release -> Release<N>   例：Release1005
-解析结果：baseline = N // 1000（整数基线组，字符串），channel = dev/release，seq = N。
-游标由框架注入 {"baseline": "<B>", "dev_seq": n, "rel_seq": m}；seq 为基线组内序号
-（1..999），N = B*1000 + seq。序号达到 1000 必须显式抛错，由 release 推进基线后继续。
-bump(baseline) 返回下一基线组（B+1），发布成功后框架调用并把两通道序号归零。
-compare 为全序：基线 → 通道（dev < release）→ 序号。
+  dev     -> Beta<N>      例：Beta3003
+  release -> Release<N>   例：Release3003
+编号规则：N 每次 +1（1001,1002,…），发正式版不跳千位、不回退；正式版号 = 被发布包的实际编号。
+  baseline 存本段起点号（十进制数字串，如 "3003"），由框架从 version-state/baseline.json 注入；
+  dev     N = baseline + dev_seq - 1（dev_seq 首次为 1 → N 即基线本身）；
+  release N = baseline + max(dev_seq, 1) - 1（= 最近验证通过的 dev 包号，tag/zip 与包同号）；
+  bump(baseline, cursor)：已发布包号 P = baseline + dev_seq - 1，下一段起点 nb = P + 1；
+      单参调用（旧框架/沙箱检查 5）退化为 baseline + 1。
+resolve(N) 的 baseline 字段取 str(N)：段首版本恰等于游标基线，满足沙箱检查 4；
+同段后续版本仅用于排序（compare 按数值全序），框架验证记录统一记当前基线。
+seq 上限 MAX_SEQ，超出显式抛错（规范 §3 检查 6：不静默跨越基线）。
 """
 
 import re
+
+MAX_SEQ = 99999
 
 
 class Adapter:
@@ -20,13 +26,13 @@ class Adapter:
         m = self.PAT.match(v or "")
         if not m:
             return None
-        prefix, n = m.group(1), int(m.group(2))
+        n = int(m.group(2))
         if n < 1000:
-            # 基线组从 1 开始（历史版本 beta1004 起）；0 组非法
+            # 基线段从 1000 起（历史版本 beta1004 起）；小于 1000 非法
             return None
         return {
-            "baseline": str(n // 1000),
-            "channel": "dev" if prefix == "Beta" else "release",
+            "baseline": str(n),
+            "channel": "dev" if m.group(1) == "Beta" else "release",
             "seq": n,
         }
 
@@ -39,19 +45,29 @@ class Adapter:
             b = int(base)
         except (TypeError, ValueError):
             raise ValueError(f"基线非法: {base!r}") from None
-        if b < 1:
-            raise ValueError(f"基线须 >= 1: {base!r}")
-        prefix = "Beta" if channel == "dev" else "Release"
+        if b < 1000:
+            raise ValueError(f"基线须 >= 1000: {base!r}")
         key = "dev_seq" if channel == "dev" else "rel_seq"
         seq = cursor.get(key, 0) + 1
-        if not isinstance(seq, int) or seq >= 1000:
+        if not isinstance(seq, int) or seq > MAX_SEQ:
             # 序号溢出必须显式抛错，不得静默跨越基线（规范 §3 检查 6）
-            raise ValueError(f"{channel} 序号溢出(>=1000)，需 release 推进基线后继续")
+            raise ValueError(f"{channel} 序号溢出(>{MAX_SEQ})，需 release 推进基线后继续")
         cursor[key] = seq
-        return f"{prefix}{b * 1000 + seq}"
+        if channel == "dev":
+            return f"Beta{b + seq - 1}"
+        dev_seq = cursor.get("dev_seq", 0)
+        return f"Release{b + max(dev_seq, 1) - 1}"
 
-    def bump(self, baseline: str) -> str:
-        return str(int(baseline) + 1)
+    def bump(self, baseline: str, cursor=None) -> str:
+        """发布成功后推进到下一段起点：已用包号 + 1；无游标时 baseline + 1。"""
+        b = int(baseline)
+        used = 0
+        if isinstance(cursor, dict):
+            try:
+                used = max(int(cursor.get("dev_seq", 0)), 1) - 1
+            except (TypeError, ValueError):
+                used = 0
+        return str(b + used + 1)
 
     def compare(self, a: str, b: str) -> int:
         ra, rb = self.resolve(a), self.resolve(b)

@@ -5,7 +5,7 @@
 > **模块 ID**：`adaptive_module_hub`（显示名 `Module Updater`）。旧 ID `module_updater` / `modules_updater` 的包已废弃；新版安装在 `/data/adb/modules/adaptive_module_hub`，偏好保存在对应的 KernelSU module config 命名空间。
 >
 > - 作者：Analytical_CN
-> - 当前版本：`beta3002`（versionCode `3002`）
+> - 当前版本：`beta3003`（versionCode `3003`）
 > - 开源协议：[GPL-3.0-only](LICENSE)
 > - 文档：[更新日志](CHANGELOG.md) · [开发与技术细节](rust/README.md)
 

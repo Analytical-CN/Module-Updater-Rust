@@ -51,9 +51,11 @@ edit("README.md", lambda t: t.replace(
 def bump_update_json(t):
     t = re.sub(r'("version"\s*:\s*")[^"]*(")', lambda m: m.group(1) + ver + m.group(2), t)
     t = re.sub(r'("versionCode"\s*:\s*)\d+', lambda m: m.group(1) + code, t)
-    t = t.replace(f'Module-Updater-{oldver}.zip', f'Module-Updater-{ver}.zip')
-    # 发版链 tag 命名空间为 vRelease<N>；项目展示版本 beta<N> 仅用于文件名与页面标题。
-    t = t.replace(f'/releases/download/{oldver}/', f'/releases/download/vRelease{code}/')
+    t = re.sub(r'Module-Updater-[^/"\s]+\.zip', f'Module-Updater-{ver}.zip', t)
+    # 发版链 tag 命名空间为 vRelease<N>，N 与版本号/versionCode 一致（框架 tag = "v" + Release<N>）。
+    # 用正则替换整个路径段：旧实现按 /download/{oldver}/ 精确匹配，而线上路径早已是 vRelease1005，
+    # 导致 1005→2001 起 zipUrl 一直滞留在 vRelease1005 下（404，自更新失败）。
+    t = re.sub(r'/releases/download/[^/"\s]+/', f'/releases/download/vRelease{code}/', t)
     return t
 
 edit("update.json", bump_update_json)
